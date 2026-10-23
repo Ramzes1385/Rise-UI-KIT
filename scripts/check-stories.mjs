@@ -330,6 +330,9 @@ async function openSession(browser, origin, width) {
 
 async function runJob(session, options, job) {
 	session.external.clear()
+	// Ширина меняется на пустой странице: прошлая история отвечала на неё навигацией (шторка BaseRoadmap и BaseFlowMap на широком
+	// окне закрывается через history.back()), и та обрывала переход к следующей истории — net::ERR_ABORTED
+	if (session.page.viewportSize()?.width !== job.width) await session.page.goto('about:blank').catch(() => undefined)
 	await session.page.setViewportSize({ width: job.width, height: VIEWPORT_HEIGHT })
 	const result = await checkStory(session.page, options, job.story, job.theme, job.width)
 	for (const url of session.external) result.errors.push(`Внешний запрос: ${url.slice(0, 200)}`)

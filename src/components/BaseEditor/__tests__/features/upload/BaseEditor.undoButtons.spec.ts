@@ -17,6 +17,19 @@ async function typeChar(textbox: HTMLElement, html: string): Promise<void> {
 const undoButton = (): HTMLElement => screen.getByRole('button', { name: 'Отменить' })
 const redoButton = (): HTMLElement => screen.getByRole('button', { name: 'Повторить' })
 
+function focusFollowsSelection(): void {
+	const setBaseAndExtent = Selection.prototype.setBaseAndExtent
+	vi.spyOn(Selection.prototype, 'setBaseAndExtent').mockImplementation(function (
+		this: Selection,
+		...args: Parameters<Selection['setBaseAndExtent']>
+	) {
+		setBaseAndExtent.apply(this, args)
+		const anchor = args[0]
+		const element = anchor instanceof Element ? anchor : anchor.parentElement
+		element?.closest<HTMLElement>('[contenteditable="true"]')?.focus()
+	})
+}
+
 describe('BaseEditor: кнопки «Отменить» и «Повторить»', () => {
 	afterEach(() => {
 		vi.restoreAllMocks()
@@ -74,6 +87,25 @@ describe('BaseEditor: кнопки «Отменить» и «Повторить�
 		expect(textbox.innerHTML).toBe('<p>Привет!</p>')
 		expect(redoButton()).toHaveAttribute('aria-disabled', 'true')
 		expect(redoButton()).toHaveFocus()
+	})
+
+	it('выделение шага уводит фокус в текст: кнопка, нажатая с клавиатуры, забирает его обратно, щелчок мышью оставляет в тексте', async () => {
+		focusFollowsSelection()
+		render(BaseEditor, { props: { modelValue: '<p>Привет</p>' }, global: { stubs } })
+		const textbox = screen.getByRole('textbox')
+		textbox.focus()
+		await typeChar(textbox, '<p>Привет!</p>')
+		await nextTick()
+
+		undoButton().focus()
+		await fireEvent.click(undoButton())
+		expect(textbox.innerHTML).toBe('<p>Привет</p>')
+		expect(undoButton()).toHaveFocus()
+
+		textbox.focus()
+		await fireEvent.click(redoButton())
+		expect(textbox.innerHTML).toBe('<p>Привет!</p>')
+		expect(textbox).toHaveFocus()
 	})
 
 	it('в режиме кода кнопки недоступны, после возврата — снова доступны', async () => {

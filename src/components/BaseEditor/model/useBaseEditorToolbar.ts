@@ -6,7 +6,7 @@ import { calcIconScale } from '@utils/media/iconUtils'
 import { EDITOR_MENU_SCALE_RATIO } from './editorScale'
 import { isMacPlatform } from '@composables/interaction/useHotkeys'
 import { useToolbarKeyboard } from '@composables/interaction/useToolbarKeyboard'
-import type { BaseEditorToolbarProps, HistoryButton, ToolbarButton } from '../types/BaseEditorToolbar.types'
+import type { BaseEditorToolbarEmits, BaseEditorToolbarProps, HistoryButton, ToolbarButton } from '../types/BaseEditorToolbar.types'
 
 function inlineGroups(): { key: string; items: ToolbarButton[] }[] {
 	return [
@@ -115,6 +115,16 @@ function useToolbarFocus() {
 	}
 }
 
+function useHistoryClick(emit: BaseEditorToolbarEmits) {
+	return (event: MouseEvent, action: HistoryButton['action']): void => {
+		const button = event.currentTarget as HTMLElement
+		const hadFocus = document.activeElement === button
+		if (action === 'undo') emit('undo')
+		else emit('redo')
+		if (hadFocus) button.focus()
+	}
+}
+
 const HEADING_VALUES = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
 
 function useHeadingValue(props: BaseEditorToolbarProps) {
@@ -128,7 +138,7 @@ function useHeadingValue(props: BaseEditorToolbarProps) {
 	return headingValue
 }
 
-export function useBaseEditorToolbar(props: BaseEditorToolbarProps) {
+export function useBaseEditorToolbar(props: BaseEditorToolbarProps, emit: BaseEditorToolbarEmits) {
 	const textColorModel = ref(props.textColor)
 	watch(
 		() => props.textColor,
@@ -148,6 +158,7 @@ export function useBaseEditorToolbar(props: BaseEditorToolbarProps) {
 		controlScale: computed(() => props.sizeScale * EDITOR_MENU_SCALE_RATIO),
 		colorPickerClasses: computed(() => ({ swatch: props.classes.colorPicker })),
 		historyButtons: computed(() => historyButtons(props)),
+		handleHistoryClick: useHistoryClick(emit),
 		buttonGroups: computed(() => [...inlineGroups(), ...blockGroups()]),
 	}
 }

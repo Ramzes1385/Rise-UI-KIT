@@ -19,7 +19,7 @@
 						:is-disabled="!btn.isEnabled"
 						:aria-label="btn.label"
 						:aria-keyshortcuts="btn.shortcut"
-						@click="btn.action === 'undo' ? emit('undo') : emit('redo')">
+						@click="handleHistoryClick($event, btn.action)">
 						<BaseIcon :name="btn.icon" :size-scale="iconScale" />
 					</BaseButton>
 				</BaseTooltip>
@@ -224,5 +224,6 @@ const {
 	colorPickerClasses,
 	buttonGroups,
 	historyButtons,
-} = useBaseEditorToolbar(props)
+	handleHistoryClick,
+} = useBaseEditorToolbar(props, emit)
 </script>

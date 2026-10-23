@@ -1,4 +1,5 @@
 import { useCryptoPro } from '..'
+import { watch, type Ref } from 'vue'
 import { emulatedCertificates, createCryptoProEmulation, type CryptoProEmulation } from '../emulation'
 import { NOW, IVANOV, cleanup, install, fakeStore, customPlugin, fakeCertificate } from './cryptoProFakes'
 
@@ -94,6 +95,27 @@ describe('useCryptoPro — сертификаты', () => {
 		expect(certificates.value).toEqual([])
 		expect(error.value?.code).toBe('noCertificates')
 		expect(error.value?.message).toBe('В личном хранилище нет сертификатов')
+	})
+
+	it('isLoading сбрасывается, когда список и ошибка noCertificates уже записаны', async () => {
+		const seen: unknown[] = []
+		const onLoaded = (isLoading: Ref<boolean>, read: () => unknown): void => {
+			watch(
+				isLoading,
+				value => {
+					if (!value) seen.push(read())
+				},
+				{ flush: 'sync' },
+			)
+		}
+		const loaded = useCryptoPro()
+		onLoaded(loaded.isLoading, () => loaded.certificates.value.length)
+		await loaded.getCertificates()
+		createCryptoProEmulation({ scenario: 'noCertificates' }).install()
+		const empty = useCryptoPro()
+		onLoaded(empty.isLoading, () => empty.error.value?.code)
+		await empty.getCertificates()
+		expect(seen).toEqual([4, 'noCertificates'])
 	})
 
 	it('повторное чтение не повторяет диагностику', async () => {

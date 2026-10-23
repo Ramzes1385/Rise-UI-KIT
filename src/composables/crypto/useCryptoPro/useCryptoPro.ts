@@ -80,11 +80,14 @@ function useOperations(diagnostics: ReturnType<typeof useDiagnostics>) {
 		}
 	}
 
-	async function getCertificates(): Promise<CryptoProCertificate[]> {
-		const list = await guarded(isLoading, async plugin => (await loadPlugin()).listCertificates(plugin))
-		certificates.value = list
-		if (list.length === 0) error.value = markRaw(new CryptoProError('noCertificates'))
-		return list
+	/** Список и ошибка «нет сертификатов» записываются до сброса `isLoading`: с `isLoading === false` список уже итоговый */
+	function getCertificates(): Promise<CryptoProCertificate[]> {
+		return guarded(isLoading, async plugin => {
+			const list = await (await loadPlugin()).listCertificates(plugin)
+			certificates.value = list
+			if (list.length === 0) error.value = markRaw(new CryptoProError('noCertificates'))
+			return list
+		})
 	}
 
 	function sign(data: CryptoProSignData, options: CryptoProSignOptions): Promise<string> {
