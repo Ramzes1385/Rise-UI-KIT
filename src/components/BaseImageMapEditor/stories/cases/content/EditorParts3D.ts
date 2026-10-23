@@ -39,6 +39,8 @@ export const EditorParts3D: StoryObj<typeof meta> = {
 		await userEvent.keyboard(' ')
 		await expect(outline).not.toBeChecked()
 
+		const renamed = within(parts).getByRole('group', { name: 'Часть 2: f1-shop-2' })
+		within(renamed).getByLabelText('Id элемента SVG части').focus()
 		await tabTo(within(parts).getByRole('button', { name: 'Удалить часть 2: f1-shop-2' }), userEvent, 20)
 		await userEvent.keyboard('{Enter}')
 		await expect(within(parts).queryByRole('group', { name: 'Часть 2: f1-shop-2' })).not.toBeInTheDocument()

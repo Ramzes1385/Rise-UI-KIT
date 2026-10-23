@@ -1,14 +1,15 @@
 import { tabTo } from '@/stories/helpers'
 import { timedSlides } from '../../shared'
-import { expect, waitFor } from 'storybook/test'
 import type { StoryObj } from '@storybook/vue3-vite'
 import type meta from '../../BasePresentationPlayer.stories'
+import { expect, mocked, waitFor, within } from 'storybook/test'
 
 const COMPLETE_TIMEOUT = 10_000
 
 export const Completed: StoryObj<typeof meta> = {
 	name: 'Пройдено',
 	parameters: {
+		test: { restoreMocks: false },
 		docs: {
 			description: {
 				story: [
@@ -22,13 +23,15 @@ export const Completed: StoryObj<typeof meta> = {
 	},
 	args: { slides: timedSlides(1) },
 	play: async ({ canvas, userEvent, args }) => {
+		mocked(args['onSlide-complete']!).mockClear()
+		mocked(args.onComplete!).mockClear()
 		await userEvent.click(canvas.getByRole('button', { name: 'Воспроизвести' }))
-		await waitFor(() => expect(canvas.getByText('Пройдено слайдов: 3 из 3')).toBeInTheDocument(), { timeout: COMPLETE_TIMEOUT })
+		const doneText = await canvas.findByText('Пройдено слайдов: 3 из 3', undefined, { timeout: COMPLETE_TIMEOUT })
 		await expect(canvas.getByText('Пройдено')).toBeInTheDocument()
 		await waitFor(() => expect(args['onSlide-complete']).toHaveBeenCalledTimes(3), { timeout: COMPLETE_TIMEOUT })
 		await waitFor(() => expect(args.onComplete).toHaveBeenCalledTimes(1), { timeout: COMPLETE_TIMEOUT })
 
-		const replay = canvas.getByRole('button', { name: 'Смотреть сначала' })
+		const replay = within(doneText.parentElement!).getByRole('button', { name: 'Смотреть сначала' })
 		await tabTo(replay, userEvent)
 		await userEvent.keyboard('{Enter}')
 		await waitFor(() => expect(canvas.queryByText('Пройдено слайдов: 3 из 3')).not.toBeInTheDocument())
