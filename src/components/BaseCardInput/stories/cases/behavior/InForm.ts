@@ -36,7 +36,7 @@ const template = `
 					<BaseCardInput v-model="state.card" :has-holder="false" />
 				</BaseFormField>
 				<BaseButton type="submit">Оплатить 990 ₽</BaseButton>
-				<p v-if="paid" role="status" style="margin: 0; color: var(--rise-success);">{{ paid }}</p>
+				<p v-if="paid" role="status" style="margin: 0; color: var(--rise-success-text);">{{ paid }}</p>
 			</div>
 		</BaseForm>
 	</div>

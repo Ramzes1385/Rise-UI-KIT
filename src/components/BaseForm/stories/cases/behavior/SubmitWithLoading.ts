@@ -15,7 +15,7 @@ const template = `
 			<div class="story-col">
 				<BaseInput v-model="email" type="email" label="Email для рассылки" placeholder="name@example.com" />
 				<BaseButton type="submit">Сохранить</BaseButton>
-				<p v-if="isSaved" role="status" style="margin: 0; color: var(--rise-success);">Настройки сохранены</p>
+				<p v-if="isSaved" role="status" style="margin: 0; color: var(--rise-success-text);">Настройки сохранены</p>
 			</div>
 		</BaseForm>
 	</div>

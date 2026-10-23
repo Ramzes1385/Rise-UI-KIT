@@ -11,7 +11,7 @@ const ui = { root: 'story-themed-markdown', link: 'story-themed-link' }
 const template = `
 	<div style="display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))">
 		<BaseMarkdown v-bind="args" :source="source" />
-		<div style="--rise-markdown-link-text: var(--rise-success); --rise-markdown-heading-text: var(--rise-primary-text); --rise-markdown-code-bg: var(--rise-bg-accented); --rise-markdown-quote-border: var(--rise-warning); --rise-markdown-radius: var(--rise-radius-xl); --rise-markdown-padding-x: 24px;">
+		<div style="--rise-markdown-link-text: var(--rise-success-text); --rise-markdown-heading-text: var(--rise-primary-text); --rise-markdown-code-bg: var(--rise-bg-accented); --rise-markdown-quote-border: var(--rise-warning); --rise-markdown-radius: var(--rise-radius-xl); --rise-markdown-padding-x: 24px;">
 			<BaseMarkdown v-bind="args" :source="source" />
 		</div>
 		<BaseMarkdown v-bind="args" :source="source" :ui="ui" />

@@ -53,7 +53,7 @@ const template = `
 					<BaseCheckboxGroup v-model="state.topics" :options="topics" />
 				</BaseFormField>
 				<BaseButton type="submit">Записаться</BaseButton>
-				<p v-if="sentName" role="status" style="margin: 0; color: var(--rise-success);">{{ sentName }}, вы записаны</p>
+				<p v-if="sentName" role="status" style="margin: 0; color: var(--rise-success-text);">{{ sentName }}, вы записаны</p>
 			</div>
 		</BaseForm>
 	</div>

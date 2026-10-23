@@ -142,7 +142,7 @@
 	&__status {
 		margin-block: 0;
 		margin-inline: 0 auto;
-		color: var(--rise-success);
+		color: var(--rise-success-text);
 	}
 }
 
@@ -175,6 +175,12 @@
 		display: flex;
 		align-items: center;
 		gap: 16px;
+	}
+
+	&__kbd {
+		@include respond-below(sm) {
+			display: none;
+		}
 	}
 
 	&__kpis {

@@ -28,7 +28,7 @@ const template = `
 					<div class="blk-dash__header-end">
 						<BaseButton variant="tonal" aria-keyshortcuts="Control+K Meta+K" @click="isPaletteOpen = true">
 							Поиск
-							<span aria-hidden="true"><BaseKbd value="meta" /><BaseKbd value="K" /></span>
+							<span class="blk-dash__kbd" aria-hidden="true"><BaseKbd value="meta" /><BaseKbd value="K" /></span>
 						</BaseButton>
 						<BaseUser name="Анна Петрова" description="Администратор" />
 					</div>

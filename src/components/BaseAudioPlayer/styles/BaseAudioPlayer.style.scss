@@ -65,6 +65,10 @@
 		color: inherit;
 	}
 
+	&--ghost &__rate.base-button {
+		background-color: transparent;
+	}
+
 	&__rate.base-button {
 		--btn-pad-top: 2px;
 		--btn-pad-right: 6px;

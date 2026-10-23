@@ -121,6 +121,7 @@
 	}
 
 	&__toggle.base-button {
+		@include inherit-custom-color;
 		--btn-pad-top: 0px;
 		--btn-pad-bottom: 0px;
 		--btn-pad-left: 12px;

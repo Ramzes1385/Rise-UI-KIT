@@ -13,7 +13,7 @@ const template = `
 				<BaseInput v-model="name" label="Имя" placeholder="Введите имя" is-required :error="errors.name" />
 				<BaseInput v-model="email" type="email" label="Email" placeholder="name@example.com" is-required :error="errors.email" />
 				<BaseButton type="submit">Отправить</BaseButton>
-				<p v-if="isSent" role="status" style="margin: 0; color: var(--rise-success);">Заявка отправлена</p>
+				<p v-if="isSent" role="status" style="margin: 0; color: var(--rise-success-text);">Заявка отправлена</p>
 			</div>
 		</BaseForm>
 	</div>
