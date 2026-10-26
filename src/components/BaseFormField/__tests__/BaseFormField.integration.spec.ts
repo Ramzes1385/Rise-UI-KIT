@@ -1,5 +1,4 @@
 import '@testing-library/jest-dom/vitest'
-import { nextTick } from 'vue'
 import { BaseForm } from '@components/BaseForm'
 import { BaseInput } from '@components/BaseInput'
 import BaseFormField from '../ui/BaseFormField.vue'
@@ -9,8 +8,11 @@ import { render, screen } from '@testing-library/vue'
 import { BaseCalendar } from '@components/BaseCalendar'
 import { BaseCheckbox } from '@components/BaseCheckbox'
 import { BaseTextarea } from '@components/BaseTextarea'
+import { defineComponent, inject, nextTick } from 'vue'
 import { BaseDatePicker } from '@components/BaseDatePicker'
 import type { StandardSchemaV1 } from '@utils/form/formUtils'
+import type { FormFieldContext } from '@composables/form/useFormContext'
+import { FORM_FIELD_CONTEXT_KEY } from '@composables/form/useFormContext'
 
 describe('BaseFormField integration', () => {
 	it('должен рендерить label и error', () => {
@@ -199,5 +201,34 @@ describe('BaseFormField: реестр контролов', () => {
 		expect(screen.queryByRole('group')).toBeNull()
 		await rerender({ isFirst: false })
 		expect(screen.getByRole('group', { name: 'Город' })).toContainElement(screen.getByRole('textbox', { name: 'Улица' }))
+	})
+})
+
+describe('BaseFormField: регистрация контрола', () => {
+	it('второй контрол не перехватывает подпись, устаревшая отмена регистрации не снимает новый контрол', async () => {
+		let context: FormFieldContext | null = null
+		const Control = defineComponent({
+			setup() {
+				context = inject(FORM_FIELD_CONTEXT_KEY, null)
+				return () => null
+			},
+		})
+		const { container } = render(BaseFormField, { props: { label: 'Имя' }, slots: { default: Control } })
+		const labelFor = (): string | null | undefined => container.querySelector('label')?.getAttribute('for')
+
+		const unregisterFirst = context!.register(() => 'first', true)
+		expect(context!.register(() => 'second', true)).toBeUndefined()
+		await nextTick()
+		expect(labelFor()).toBe('first')
+
+		unregisterFirst!()
+		const unregisterThird = context!.register(() => 'third', true)
+		unregisterFirst!()
+		await nextTick()
+		expect(labelFor()).toBe('third')
+
+		unregisterThird!()
+		await nextTick()
+		expect(labelFor()).toBeFalsy()
 	})
 })

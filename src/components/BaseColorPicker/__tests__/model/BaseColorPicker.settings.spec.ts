@@ -199,4 +199,16 @@ describe('BaseColorPicker — пипетка', () => {
 		expect(screen.queryByRole('button', { name: 'Взять цвет с экрана' })).not.toBeInTheDocument()
 		expect(panel).toBeInTheDocument()
 	})
+
+	it('без пресетов и палитр библиотеку цветов показывают только недавние', async () => {
+		const withRecent = render(BaseColorPicker, { props: { modelValue: '#000000', isPresetsHidden: true, recentColors: ['#123456'] } })
+		const panel = await openPanel(withRecent.container)
+		expect(panel.querySelector('.base-color-picker__library')).toBeInTheDocument()
+		await closePanel()
+		withRecent.unmount()
+
+		const empty = render(BaseColorPicker, { props: { modelValue: '#000000', isPresetsHidden: true, recentColors: [] } })
+		const emptyPanel = await openPanel(empty.container)
+		expect(emptyPanel.querySelector('.base-color-picker__library')).toBeNull()
+	})
 })

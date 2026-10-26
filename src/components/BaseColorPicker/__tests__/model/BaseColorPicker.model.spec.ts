@@ -63,4 +63,43 @@ describe('BaseColorPicker: model', () => {
 		vi.stubGlobal('window', undefined)
 		expect(useEyeDropper(picker).isEyeDropperSupported).toBe(false)
 	})
+
+	it('формат вне списка заменяется первым из formats, пустой список — HEX', () => {
+		const picker = createPicker()
+		const outside = useColorPickerFields(
+			{ formats: ['hsl', 'rgb'], format: 'hex', hasAlpha: false } as unknown as ColorPickerProps,
+			picker,
+		)
+		expect(outside.inputFormat.value).toBe('hsl')
+		const empty = useColorPickerFields({ formats: [], format: 'rgb', hasAlpha: false } as unknown as ColorPickerProps, picker)
+		expect(empty.inputFormat.value).toBe('hex')
+		expect(empty.channels.value).toEqual([])
+	})
+
+	it('HEX, тон и прозрачность меняются только из поля ввода', () => {
+		const picker = createPicker()
+		const setHex = vi.spyOn(picker, 'setHex')
+		const setHue = vi.spyOn(picker, 'setHue')
+		const setAlpha = vi.spyOn(picker, 'setAlpha')
+		const fields = useColorPickerFields({ formats: ['hex'], format: 'hex', hasAlpha: true } as unknown as ColorPickerProps, picker)
+		const notInput = { target: document.createElement('div') } as unknown as Event
+		const input = document.createElement('input')
+
+		fields.handleHexChange(notInput)
+		fields.handleHueInput(notInput)
+		fields.handleAlphaInput(notInput)
+		expect(setHex).not.toHaveBeenCalled()
+		expect(setHue).not.toHaveBeenCalled()
+		expect(setAlpha).not.toHaveBeenCalled()
+
+		input.value = '#00ff00'
+		fields.handleHexChange({ target: input } as unknown as Event)
+		input.value = '120'
+		fields.handleHueInput({ target: input } as unknown as Event)
+		input.value = '50'
+		fields.handleAlphaInput({ target: input } as unknown as Event)
+		expect(setHex).toHaveBeenCalledWith('#00ff00')
+		expect(setHue).toHaveBeenCalledWith(120)
+		expect(setAlpha).toHaveBeenCalledWith(0.5)
+	})
 })
