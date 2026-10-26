@@ -292,6 +292,22 @@ describe('tableUtils', () => {
 			warn.mockRestore()
 		})
 
+		it('повторный вызов с тем же поясом даёт те же сутки', () => {
+			const instant = Date.UTC(2025, 4, 15, 2, 30)
+			expect(toCalendarDay(instant, 'America/New_York')).toBe(day(2025, 5, 14))
+			expect(toCalendarDay(instant, 'America/New_York')).toBe(day(2025, 5, 14))
+			expect(toCalendarDay(Date.UTC(2025, 4, 15, 12), 'America/New_York')).toBe(day(2025, 5, 15))
+		})
+
+		it('неизвестный пояс предупреждает один раз, повторные вызовы считают в поясе пользователя', () => {
+			const local = new Date(2025, 4, 14, 12, 0)
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+			expect(toCalendarDay(local, 'Nowhere/Twice')).toBe(day(2025, 5, 14))
+			expect(toCalendarDay(local, 'Nowhere/Twice')).toBe(day(2025, 5, 14))
+			expect(warn).toHaveBeenCalledOnce()
+			warn.mockRestore()
+		})
+
 		it('нераспознанное значение — null', () => {
 			expect(toCalendarDay('14.05.2025')).toBeNull()
 			expect(toCalendarDay('2025-02-30')).toBeNull()

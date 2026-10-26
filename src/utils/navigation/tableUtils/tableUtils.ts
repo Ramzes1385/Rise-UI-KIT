@@ -135,7 +135,8 @@ function toSortTimestamp(value: unknown): number | null {
 
 /** `en-CA` — вычислительный язык, не показ пользователю: из `formatToParts` берутся только числа года, месяца и дня (латинские цифры) */
 function dayFormatter(timeZone: string): Intl.DateTimeFormat | null {
-	if (dayFormatters.has(timeZone)) return dayFormatters.get(timeZone) ?? null
+	const cached = dayFormatters.get(timeZone)
+	if (cached !== undefined) return cached
 	let formatter: Intl.DateTimeFormat | null = null
 	try {
 		formatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' })

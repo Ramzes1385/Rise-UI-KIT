@@ -2,13 +2,15 @@ import { mount } from '@vue/test-utils'
 import { useTableComposition } from '../useTableComposition'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
-import type { BaseTableEmits, TableColumn, TableRow } from '@components/BaseTable/types/BaseTable.types'
+import type { BaseTableEmits, TableColumn, TableRow, TableSelectAllScope } from '@components/BaseTable/types/BaseTable.types'
 
 type Options = {
 	loadMode?: string
 	pageSize?: number
 	isLoading?: boolean
 	hasSearch?: boolean
+	sortLocale?: string
+	selectAllScope?: TableSelectAllScope
 }
 
 const COLUMNS: TableColumn[] = [
@@ -35,6 +37,8 @@ function setup(opts: Options = {}) {
 					pageSize: computed(() => opts.pageSize ?? 2),
 					isMultiSort: computed(() => false),
 					searchDebounce: computed(() => 0),
+					sortLocale: computed(() => opts.sortLocale),
+					selectAllScope: computed(() => opts.selectAllScope),
 					isResizable: computed(() => true),
 					hasRowNumber: computed(() => true),
 					isSelectable: computed(() => true),
@@ -108,6 +112,32 @@ describe('useTableComposition', () => {
 		expect(emit).toHaveBeenLastCalledWith('select', ROWS)
 		expect(api.isAllSelected.value).toBe(true)
 		wrapper.unmount()
+	})
+
+	it('«Выбрать все» с областью page выбирает строки страницы, с областью all — все строки', () => {
+		const page = setup({ selectAllScope: 'page' })
+		page.api.toggleAll()
+		expect(page.emit).toHaveBeenLastCalledWith('select', ROWS.slice(0, 2))
+		page.wrapper.unmount()
+
+		const all = setup({ selectAllScope: 'all' })
+		all.api.toggleAll()
+		expect(all.emit).toHaveBeenLastCalledWith('select', ROWS)
+		all.wrapper.unmount()
+	})
+
+	it('достижение конца списка догружает строки только в бесконечном режиме', () => {
+		const infinite = setup({ loadMode: 'infinite' })
+		infinite.api.handleReach()
+		expect(infinite.emit).toHaveBeenCalledWith('load-more')
+		expect(infinite.api.displayedRows.value).toHaveLength(4)
+		infinite.wrapper.unmount()
+
+		const paged = setup()
+		paged.api.handleReach()
+		expect(paged.emit).not.toHaveBeenCalledWith('load-more')
+		expect(paged.api.displayedRows.value).toHaveLength(2)
+		paged.wrapper.unmount()
 	})
 
 	it('«Загрузить ещё» догружает строки и сообщает load-more', () => {
@@ -246,6 +276,17 @@ describe('useTableComposition', () => {
 
 			expect(emit).toHaveBeenCalledWith('sort', [{ key: 'age', direction: 'asc' }])
 			expect(api.getSortDirection('age')).toBe('asc')
+			wrapper.unmount()
+		})
+
+		it('сортировка по строковой колонке учитывает sortLocale', () => {
+			const { api, wrapper } = setup({ sortLocale: 'ru' })
+
+			api.handleSort({ key: 'name', label: 'Имя', isSortable: true })
+			api.handleSort({ key: 'name', label: 'Имя', isSortable: true })
+
+			expect(api.getSortDirection('name')).toBe('desc')
+			expect(api.processedRows.value.map(row => row.id)).toEqual([5, 4, 3, 2, 1])
 			wrapper.unmount()
 		})
 
