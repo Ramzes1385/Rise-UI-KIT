@@ -183,6 +183,13 @@ describe('BaseTextarea unit', () => {
 			expect(screen.getByText('6/10')).toBeInTheDocument()
 		})
 
+		it('при modelValue = null из состояния формы показывает счётчик с нулём', () => {
+			render(BaseTextarea, { props: { modelValue: null as unknown as string, label: 'Комментарий', maxlength: 10 } })
+
+			expect(screen.getByText('0/10')).toHaveClass('base-textarea__counter')
+			expect(screen.getByLabelText('Комментарий')).toHaveAccessibleDescription('0/10')
+		})
+
 		it('с ошибкой описывает поле и ошибкой, и счётчиком', () => {
 			render(BaseTextarea, { props: { modelValue: '', label: 'Отзыв', maxlength: 200, error: 'Напишите отзыв' } })
 
