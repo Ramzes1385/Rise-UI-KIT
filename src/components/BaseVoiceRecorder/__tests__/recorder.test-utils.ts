@@ -70,3 +70,13 @@ export function removeRecorderEnvironment(): void {
 	Reflect.deleteProperty(navigator, 'mediaDevices')
 	vi.unstubAllGlobals()
 }
+
+export function deferredStream() {
+	let resolve: (stream: MediaStream) => void = () => undefined
+	let reject: (cause: unknown) => void = () => undefined
+	const promise = new Promise<MediaStream>((done, fail) => {
+		resolve = done
+		reject = fail
+	})
+	return { promise, resolve, reject }
+}

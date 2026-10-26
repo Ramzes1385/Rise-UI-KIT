@@ -4,8 +4,8 @@ import { mount } from '@vue/test-utils'
 import BaseVoiceRecorder from '../ui/BaseVoiceRecorder.vue'
 import { levelOf, pickMimeType } from '../model/voiceCapture'
 import { fireEvent, render, screen } from '@testing-library/vue'
-import { installRecorderEnvironment, removeRecorderEnvironment } from './recorder.test-utils'
 import type { BaseVoiceRecorderExpose, VoiceRecording } from '../types/BaseVoiceRecorder.types'
+import { deferredStream, installRecorderEnvironment, removeRecorderEnvironment } from './recorder.test-utils'
 
 async function startRecording(props: Record<string, unknown> = {}) {
 	const env = installRecorderEnvironment()
@@ -134,6 +134,72 @@ describe('BaseVoiceRecorder', () => {
 		await exposed.start()
 		wrapper.unmount()
 		expect(env.track.stop).toHaveBeenCalledTimes(2)
+	})
+
+	it('«Отменить» во время запроса микрофона: поздний ответ останавливает поток, запись не начинается', async () => {
+		const env = installRecorderEnvironment()
+		const late = deferredStream()
+		env.getUserMedia.mockReturnValueOnce(late.promise)
+		const { emitted } = render(BaseVoiceRecorder)
+		await fireEvent.click(screen.getByRole('button', { name: 'Записать голосовое сообщение' }))
+		expect(screen.getByRole('button', { name: 'Остановить запись' })).toBeDisabled()
+		await fireEvent.click(screen.getByRole('button', { name: 'Отменить запись' }))
+		late.resolve(env.stream)
+		await vi.advanceTimersByTimeAsync(500)
+		expect(env.track.stop).toHaveBeenCalledOnce()
+		expect(env.recorder()).toBeUndefined()
+		expect(screen.getByRole('button', { name: 'Записать голосовое сообщение' })).toBeInTheDocument()
+		expect(emitted('cancel')).toHaveLength(1)
+		expect((emitted('state-change') as Array<[string]>).map(([state]) => state)).toEqual(['requesting', 'idle'])
+	})
+
+	it('отказ после отмены — без ошибки; stop() во время запроса — отмена; новый запрос после отмены записывает', async () => {
+		const env = installRecorderEnvironment()
+		const denied = deferredStream()
+		env.getUserMedia.mockReturnValueOnce(denied.promise)
+		const wrapper = mount(BaseVoiceRecorder)
+		const exposed = wrapper.vm as unknown as BaseVoiceRecorderExpose
+		const started = exposed.start()
+		exposed.stop()
+		denied.reject(new DOMException('no', 'NotAllowedError'))
+		await started
+		expect(wrapper.emitted('error')).toBeUndefined()
+		expect(wrapper.emitted('cancel')).toHaveLength(1)
+		await exposed.start()
+		expect(wrapper.emitted('state-change')?.at(-1)).toEqual(['recording'])
+		expect(env.track.stop).not.toHaveBeenCalled()
+	})
+
+	it('удаление компонента до ответа getUserMedia — поток останавливается', async () => {
+		const env = installRecorderEnvironment()
+		const late = deferredStream()
+		env.getUserMedia.mockReturnValueOnce(late.promise)
+		const wrapper = mount(BaseVoiceRecorder)
+		const started = (wrapper.vm as unknown as BaseVoiceRecorderExpose).start()
+		wrapper.unmount()
+		late.resolve(env.stream)
+		await started
+		expect(env.track.stop).toHaveBeenCalledOnce()
+		expect(env.recorder()).toBeUndefined()
+	})
+
+	it('исключение new MediaRecorder — поток останавливается, событие error', async () => {
+		const env = installRecorderEnvironment()
+		const failure = new DOMException('bad mime', 'NotSupportedError')
+		vi.stubGlobal(
+			'MediaRecorder',
+			Object.assign(
+				vi.fn(function MediaRecorder() {
+					throw failure
+				}),
+				{ isTypeSupported: () => true },
+			),
+		)
+		const { emitted } = render(BaseVoiceRecorder)
+		await fireEvent.click(screen.getByRole('button', { name: 'Записать голосовое сообщение' }))
+		await vi.waitFor(() => expect(screen.getByText('Не удалось записать звук')).toBeInTheDocument())
+		expect(env.track.stop).toHaveBeenCalledOnce()
+		expect((emitted('error') as Array<[{ code: string; cause: unknown }]>)[0][0]).toEqual({ code: 'failed', cause: failure })
 	})
 
 	it('pickMimeType: сначала желаемый, без поддержки — пустая строка; levelOf: тишина и предел', () => {

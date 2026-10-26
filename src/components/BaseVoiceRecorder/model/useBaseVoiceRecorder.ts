@@ -82,6 +82,15 @@ function useTimer(limit: () => number, onLimit: () => void) {
 	}
 }
 
+function createRecorder(stream: MediaStream, mimeType: string | undefined): MediaRecorder {
+	try {
+		return new MediaRecorder(stream, { mimeType: pickMimeType(mimeType) || undefined })
+	} catch (cause) {
+		stopStream(stream)
+		throw cause
+	}
+}
+
 function useCapture(
 	props: BaseVoiceRecorderProps,
 	handlers: { onStart: (stream: MediaStream) => void; onStop: (blob: Blob, mime: string) => void },
@@ -89,19 +98,31 @@ function useCapture(
 	let recorder: MediaRecorder | null = null
 	let stream: MediaStream | null = null
 	let isCanceled = false
+	let request = 0
 	return {
-		async open(): Promise<void> {
-			stream = await openStream(props.requestStream)
+		async open(): Promise<boolean> {
+			const ticket = ++request
+			const opened = await openStream(props.requestStream).catch((cause: unknown) => {
+				if (ticket === request) throw cause
+				return null
+			})
+			if (!opened || ticket !== request) {
+				stopStream(opened)
+				return false
+			}
 			const chunks: Blob[] = []
-			recorder = new MediaRecorder(stream, { mimeType: pickMimeType(props.mimeType) || undefined })
+			recorder = createRecorder(opened, props.mimeType)
+			stream = opened
 			const mime = recorder.mimeType
 			recorder.addEventListener('dataavailable', event => chunks.push(event.data))
 			recorder.addEventListener('stop', () => !isCanceled && handlers.onStop(new Blob(chunks, { type: mime }), mime))
 			isCanceled = false
 			recorder.start()
-			handlers.onStart(stream)
+			handlers.onStart(opened)
+			return true
 		},
 		close(cancel: boolean): void {
+			request++
 			isCanceled = cancel
 			if (recorder?.state !== 'inactive') recorder?.stop()
 			stopStream(stream)
@@ -168,6 +189,12 @@ function useRecorderActions(props: BaseVoiceRecorderProps, emit: BaseVoiceRecord
 		meter.reset()
 		preview.clear()
 	}
+	const cancel = (): void => {
+		capture.close(true)
+		reset()
+		state.value = 'idle'
+		emit('cancel')
+	}
 	onBeforeUnmount(() => {
 		capture.close(true)
 		reset()
@@ -181,20 +208,18 @@ function useRecorderActions(props: BaseVoiceRecorderProps, emit: BaseVoiceRecord
 			reset()
 			state.value = 'requesting'
 			try {
-				await capture.open()
+				if (!(await capture.open())) return
 				timer.start()
 				state.value = 'recording'
 			} catch (cause) {
 				fail(captureError(cause))
 			}
 		},
-		stop: (): void => capture.close(false),
-		cancel(): void {
-			capture.close(true)
-			reset()
-			state.value = 'idle'
-			emit('cancel')
+		stop(): void {
+			if (state.value === 'requesting') return cancel()
+			capture.close(false)
 		},
+		cancel,
 		send(): void {
 			const value = preview.recording.value as VoiceRecording
 			preview.clear()
