@@ -1,5 +1,6 @@
 import type { ComputedRef } from 'vue'
 import { useUi } from '@composables/base/useUi'
+import { isImeKeydown } from '@utils/dom/keyboardUtils'
 import type { UiClassFn } from '@composables/base/useUi'
 import { TREE_CONTEXT_KEY } from '../types/BaseTree.types'
 import { resolveArrowKey } from '@utils/dom/directionUtils'
@@ -234,7 +235,7 @@ export function useBaseTree(props: TreeProps, emit: BaseTreeEmits) {
 			const visible = visibleNodes.value
 			const index = tab.currentIndex()
 			const entry = visible[index]
-			if (!entry || event.target !== headers.headers.get(entry.node.id)) return
+			if (!entry || isImeKeydown(event) || event.target !== headers.headers.get(entry.node.id)) return
 			const action = keys.get(resolveArrowKey(event))
 			if (action) action({ visible, index, entry })
 			else {

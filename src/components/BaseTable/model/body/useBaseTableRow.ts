@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useTableUi } from '../useTableUi'
 import { useTableSlot } from '../useTableSlots'
+import { isImeKeydown } from '@utils/dom/keyboardUtils'
 import type { BaseTableRowEmits, BaseTableRowProps } from '../../types/body/BaseTableRow.types'
 
 const EXPAND_BUTTON_PADDING = { x: 3, y: 3 }
@@ -32,7 +33,7 @@ export function useBaseTableRow(props: BaseTableRowProps, emit: BaseTableRowEmit
 			if (!isFromInteractiveContent(event)) emit('row-click', props.row)
 		},
 		onKeydown(event: KeyboardEvent): void {
-			if (!props.isInteractive || event.target !== event.currentTarget) return
+			if (!props.isInteractive || isImeKeydown(event) || event.target !== event.currentTarget) return
 			if (ACTIVATION_KEYS.has(event.key)) {
 				event.preventDefault()
 				emit('row-click', props.row)

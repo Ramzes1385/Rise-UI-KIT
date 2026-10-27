@@ -1,4 +1,5 @@
 /** Composable: клавиатура панели инструментов по APG Toolbar — одна точка Tab, стрелки, Home и End */
+import { isImeKeydown } from '@utils/dom/keyboardUtils'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { resolveArrowKey } from '@utils/dom/directionUtils'
 import type { UseToolbarKeyboardOptions, UseToolbarKeyboardReturn } from './types/useToolbarKeyboard.types'
@@ -37,6 +38,11 @@ function targetIndex(key: string, position: { index: number; count: number }, is
 function arrowDirection(key: string, isVertical: boolean): 1 | -1 | 0 {
 	if (key === (isVertical ? 'ArrowDown' : 'ArrowRight')) return 1
 	return key === (isVertical ? 'ArrowUp' : 'ArrowLeft') ? -1 : 0
+}
+
+/** Нажатие не для панели: уже обработано, принадлежит IME (Enter и стрелки выбирают слово) или идёт с модификатором */
+function isForeignKeydown(event: KeyboardEvent): boolean {
+	return event.defaultPrevented || isImeKeydown(event) || event.altKey || event.ctrlKey || event.metaKey
 }
 
 /** Список управляющих элементов панели и «текущий» элемент с `tabindex="0"`; список обновляется наблюдателем за разметкой */
@@ -103,7 +109,7 @@ function useToolbarKeyboard(options: UseToolbarKeyboardOptions): UseToolbarKeybo
 	const roving = useRovingItems(rootRef)
 
 	function handleKeydown(event: KeyboardEvent): void {
-		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+		if (isForeignKeydown(event)) return
 		const target = event.target as HTMLElement
 		const items = roving.getItems()
 		const index = items.indexOf(target)

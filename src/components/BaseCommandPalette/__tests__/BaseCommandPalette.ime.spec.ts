@@ -9,17 +9,22 @@ const COMMANDS: CommandItem[] = [
 ]
 
 describe('BaseCommandPalette: ввод через IME', () => {
-	it('Safari: стрелки и Enter с keyCode 229 принадлежат IME, команда не выполняется', async () => {
+	it.each([
+		['Chrome и Firefox: isComposing', { isComposing: true }],
+		['Safari: keyCode 229', { keyCode: 229 }],
+	] as const)('%s: стрелки, Home, End и Enter принадлежат IME, команда не выполняется', async (_name, init) => {
 		const { emitted } = render(BaseCommandPalette, { props: { commands: COMMANDS, isOpen: true } })
 		const search = within(screen.getByRole('dialog', { name: 'Палитра команд' })).getByRole('combobox', { name: 'Поиск команды' })
 		const firstId = search.getAttribute('aria-activedescendant')
 
-		await fireEvent.keyDown(search, { key: 'ArrowDown', keyCode: 229 })
+		for (const key of ['ArrowDown', 'ArrowUp', 'End', 'Home']) await fireEvent.keyDown(search, { key, ...init })
 		expect(search).toHaveAttribute('aria-activedescendant', firstId)
-		await fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 })
+		await fireEvent.keyDown(search, { key: 'Enter', ...init })
 		expect(emitted('select')).toBeUndefined()
 
+		await fireEvent.keyDown(search, { key: 'ArrowDown' })
+		expect(search).not.toHaveAttribute('aria-activedescendant', firstId)
 		await fireEvent.keyDown(search, { key: 'Enter', keyCode: 13 })
-		expect(emitted('select')).toHaveLength(1)
+		expect(emitted('select')).toEqual([[COMMANDS[1]]])
 	})
 })
