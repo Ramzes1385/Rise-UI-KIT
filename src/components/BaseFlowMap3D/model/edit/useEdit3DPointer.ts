@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { onScopeDispose, watch } from 'vue'
 import { formatMessage } from '@/locales/state'
 import { UI_FLOW_MAP_3D } from '@/locales/messages'
 import { createPickAt, tagIdOf } from '../interaction/useFlowMap3DPointer'
@@ -26,19 +26,33 @@ function useLinkTool(options: FlowMap3DPointerParts, nodeAt: (event: MouseEvent)
 		parts.core.announce(formatMessage(UI_FLOW_MAP_3D.EDIT_LINK_START, { name: model.graph.value.nodes.get(source)?.label ?? source }))
 	}
 
+	function detach(): void {
+		pressed = null
+		window.removeEventListener('pointerup', onLinkUp)
+		window.removeEventListener('pointercancel', onLinkCancel)
+	}
+
+	function onLinkCancel(): void {
+		detach()
+		stage.camera.setOrbit(true)
+	}
+
 	function onLinkUp(event: PointerEvent): void {
 		const from = pressed
-		pressed = null
-		stage.camera.setOrbit(true)
+		onLinkCancel()
 		const goal = from && state.tool.value === 'link' ? nodeAt(event) : null
 		if (goal && goal !== state.selected()[0]) void connect.commit(goal).then(isDone => isDone && setTool('select'))
 	}
 
 	function pressLink(id: string, source: string | undefined): void {
+		detach()
 		pressed = id
 		if (id === source) stage.camera.setOrbit(false)
-		window.addEventListener('pointerup', onLinkUp, { once: true })
+		window.addEventListener('pointerup', onLinkUp)
+		window.addEventListener('pointercancel', onLinkCancel)
 	}
+
+	onScopeDispose(detach)
 
 	return { setTool, pressLink }
 }

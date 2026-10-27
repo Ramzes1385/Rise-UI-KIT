@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { formatMessage } from '@/locales/state'
 import { getFlowEditing } from '../useFlowEditing'
 import { UI_FLOW_EDITOR } from '@/locales/messages'
+import { formatDateText } from '@utils/data/dateFormatUtils'
 import { useFlowMapContext } from '../../context/flowContext'
 import type { FlowModelInternal } from '../../../types/internal/core/flowRenderInternal.types'
 
@@ -46,7 +47,7 @@ export function useFlowEditStatus() {
 		changes: computed(() => formatMessage(UI_FLOW_EDITOR.STATUS_CHANGES, { count: changes.value })),
 		saved: computed(() =>
 			savedAt.value
-				? formatMessage(UI_FLOW_EDITOR.STATUS_SAVED, { time: savedAt.value.toLocaleTimeString() })
+				? formatMessage(UI_FLOW_EDITOR.STATUS_SAVED, { time: formatDateText(savedAt.value, { timeStyle: 'medium' }) })
 				: UI_FLOW_EDITOR.STATUS_UNSAVED,
 		),
 		counts: computed(() =>

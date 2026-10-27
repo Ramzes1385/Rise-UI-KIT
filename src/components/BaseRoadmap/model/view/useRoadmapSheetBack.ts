@@ -5,17 +5,20 @@ const HISTORY_KEY = 'riseRoadmapSheet'
 export function useRoadmapSheetBack(isOpen: () => boolean, close: () => void) {
 	let isPushed = false
 
-	function onPopState(): void {
+	function detach(): boolean {
+		const wasPushed = isPushed
 		isPushed = false
-		window.removeEventListener('popstate', onPopState)
+		if (wasPushed) window.removeEventListener('popstate', onPopState)
+		return wasPushed
+	}
+
+	function onPopState(): void {
+		detach()
 		close()
 	}
 
 	function release(): void {
-		if (!isPushed) return
-		isPushed = false
-		window.removeEventListener('popstate', onPopState)
-		window.history.back()
+		if (detach()) window.history.back()
 	}
 
 	watch(isOpen, value => {
@@ -28,5 +31,5 @@ export function useRoadmapSheetBack(isOpen: () => boolean, close: () => void) {
 		isPushed = true
 		window.addEventListener('popstate', onPopState)
 	})
-	onBeforeUnmount(release)
+	onBeforeUnmount(detach)
 }

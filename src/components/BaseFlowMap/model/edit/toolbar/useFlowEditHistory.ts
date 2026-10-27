@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useEditContext } from '../useFlowEditing'
 import { UI_FLOW_EDITOR } from '@/locales/messages'
+import { formatDateText } from '@utils/data/dateFormatUtils'
 
 export function useFlowEditHistory() {
 	const { model } = useEditContext().env
@@ -13,7 +14,7 @@ export function useFlowEditHistory() {
 			return [...model.history.list()].reverse().map((item, index) => ({
 				key: `${item.time}-${index}`,
 				label: item.label,
-				time: new Date(item.time).toLocaleTimeString(),
+				time: formatDateText(item.time, { timeStyle: 'medium' }),
 				isUndone: item.isUndone,
 			}))
 		}),

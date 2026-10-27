@@ -4,9 +4,11 @@ import { useEdit3DState } from '../../model/edit/useEdit3DState'
 import { useEdit3DPointer } from '../../model/edit/useEdit3DPointer'
 import { useEdit3DPanels } from '../../model/edit/panels/useEdit3DPanels'
 
+let unmountLast: () => void = () => undefined
+
 function insideComponent<T>(setup: () => T): T {
 	let result!: T
-	render(
+	const view = render(
 		defineComponent({
 			setup() {
 				result = setup()
@@ -14,6 +16,7 @@ function insideComponent<T>(setup: () => T): T {
 			},
 		}),
 	)
+	unmountLast = view.unmount
 	return result
 }
 
@@ -164,5 +167,50 @@ describe('useEdit3DPointer', () => {
 		await nextTick()
 		expect(run.connect.commit).not.toHaveBeenCalled()
 		expect(run.stage.camera.setOrbit).toHaveBeenCalledWith(true)
+	})
+
+	it('RISEU-26: pointercancel посреди жеста связи возвращает орбиту и снимает слушатели', async () => {
+		const run = pointerSetup({ targets: ['a'], selected: ['a'] })
+		await nextTick()
+		run.pointer.setTool('link')
+		run.tag.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { isPrimary: true }))
+		expect(run.stage.camera.setOrbit).toHaveBeenLastCalledWith(false)
+		window.dispatchEvent(new MouseEvent('pointercancel'))
+		expect(run.stage.camera.setOrbit).toHaveBeenLastCalledWith(true)
+		expect(run.stage.camera.setOrbit).toHaveBeenCalledTimes(2)
+		window.dispatchEvent(new MouseEvent('pointerup'))
+		window.dispatchEvent(new MouseEvent('pointercancel'))
+		await nextTick()
+		expect(run.stage.camera.setOrbit).toHaveBeenCalledTimes(2)
+		expect(run.connect.commit).not.toHaveBeenCalled()
+	})
+
+	it('RISEU-26: размонтирование посреди жеста связи снимает слушатели с window', async () => {
+		const run = pointerSetup({ targets: ['a'], selected: ['a'] })
+		await nextTick()
+		run.pointer.setTool('link')
+		run.tag.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { isPrimary: true }))
+		unmountLast()
+		run.stage.camera.setOrbit.mockClear()
+		window.dispatchEvent(new MouseEvent('pointerup'))
+		window.dispatchEvent(new MouseEvent('pointercancel'))
+		await nextTick()
+		expect(run.stage.camera.setOrbit).not.toHaveBeenCalled()
+		expect(run.connect.commit).not.toHaveBeenCalled()
+	})
+
+	it('RISEU-26: повторное нажатие не копит слушатели, отпускание на другом узле создаёт связь', async () => {
+		const run = pointerSetup({ targets: ['a'], selected: ['b'] })
+		await nextTick()
+		run.pointer.setTool('link')
+		const press = () => run.tag.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { isPrimary: true }))
+		press()
+		press()
+		const up = new MouseEvent('pointerup')
+		Object.defineProperty(up, 'target', { value: run.tag })
+		window.dispatchEvent(up)
+		await nextTick()
+		expect(run.connect.commit).toHaveBeenCalledTimes(1)
+		expect(run.connect.commit).toHaveBeenCalledWith('a')
 	})
 })

@@ -281,13 +281,32 @@ describe('useRoadmapSheetBack', () => {
 		expect(back).not.toHaveBeenCalled()
 	})
 
-	it('размонтирование при открытой шторке возвращает историю назад', async () => {
+	it('RISEU-27: уход со страницы с открытой шторкой не возвращает историю назад и снимает обработчик', async () => {
 		const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
-		const { isOpen, view } = mountBack()
+		const replace = vi.spyOn(window.history, 'replaceState')
+		const { isOpen, close, view } = mountBack()
 		isOpen.value = true
 		await nextTick()
 		view.unmount()
+		expect(back).not.toHaveBeenCalled()
+		expect(replace).not.toHaveBeenCalled()
+		window.dispatchEvent(new PopStateEvent('popstate'))
+		expect(close).not.toHaveBeenCalled()
+	})
+
+	it('RISEU-27: после ухода со страницы повторное открытие в новом экземпляре снова добавляет запись', async () => {
+		const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined)
+		const first = mountBack()
+		first.isOpen.value = true
+		await nextTick()
+		first.view.unmount()
+		const second = mountBack()
+		second.isOpen.value = true
+		await nextTick()
+		second.isOpen.value = false
+		await nextTick()
 		expect(back).toHaveBeenCalledTimes(1)
+		expect(first.close).not.toHaveBeenCalled()
 	})
 
 	it('на сервере (нет window) ничего не делает', async () => {
