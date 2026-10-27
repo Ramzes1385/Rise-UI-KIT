@@ -624,3 +624,40 @@ describe('BaseGantt — много задач', () => {
 		expect(scroller.scrollLeft).toBe(100)
 	})
 })
+
+describe('BaseGantt — у каждого щелчка по названию есть клавиатурный путь', () => {
+	it('название задачи: щелчок и Enter на строке дают один и тот же task-click', async () => {
+		const user = userEvent.setup()
+		const { emitted } = renderGantt()
+		await fireEvent.click(screen.getByText('Анализ'))
+		await user.tab()
+		await user.keyboard('{ArrowDown}{Enter}')
+		expect(clicks(emitted()).map(task => task.id)).toEqual(['analysis', 'analysis'])
+	})
+
+	it('название этапа: щелчок — task-click, с клавиатуры — вправо на полосу и Enter, даже из свёрнутого этапа', async () => {
+		const user = userEvent.setup()
+		const { emitted } = renderGantt()
+		await fireEvent.click(screen.getByText('Проект'))
+		await user.tab()
+		await user.keyboard('{Enter}')
+		expect(rowOf('Проект')).toHaveAttribute('aria-expanded', 'false')
+		await user.keyboard('{ArrowRight}')
+		expect(rowOf('Проект')).toHaveAttribute('aria-expanded', 'true')
+		await user.keyboard('{ArrowRight}')
+		await waitFor(() => expect(barOf(/^Проект/)).toHaveFocus())
+		await user.keyboard('{Enter}')
+		expect(clicks(emitted()).map(task => task.id)).toEqual(['project', 'project'])
+	})
+
+	it('стрелка раскрытия: щелчок и Enter или пробел на строке этапа сворачивают и раскрывают одинаково', async () => {
+		const user = userEvent.setup()
+		const { emitted, container } = renderGantt()
+		await fireEvent.click(container.querySelector('.base-gantt__toggle') as HTMLElement)
+		await user.tab()
+		await user.keyboard(' ')
+		expect(rowOf('Проект')).toHaveAttribute('aria-expanded', 'true')
+		expect(emitted()['update:collapsedIds']).toHaveLength(2)
+		expect(emitted()['task-click']).toBeUndefined()
+	})
+})

@@ -10,6 +10,7 @@ const KEY_STEP = 1
 const PAGE_SHARE = 0.1
 
 const tenths = (time: number): number => Math.round(time * 10) / 10
+const now = (props: BaseSubtitleEditorProps): number => props.currentTime ?? 0
 
 function useTimelineKeys(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmits, length: () => number) {
 	const page = (): number => length() * PAGE_SHARE
@@ -27,17 +28,15 @@ function useTimelineKeys(props: BaseSubtitleEditorProps, emit: BaseSubtitleEdito
 		const move = moves[event.key]
 		if (!move || event.altKey || event.ctrlKey || event.metaKey) return
 		event.preventDefault()
-		emit('update:currentTime', Math.min(Math.max(move(props.currentTime ?? 0), 0), length()))
+		emit('update:currentTime', Math.min(Math.max(move(now(props)), 0), length()))
 	}
 }
 
 export function useSubtitleTimeline(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmits) {
 	const length = computed(() => props.duration ?? Math.max(FALLBACK_DURATION, ...props.cues.map(cue => cue.end)))
-	const position = computed(() => Math.min(Math.max(props.currentTime ?? 0, 0), length.value))
+	const position = computed(() => Math.min(Math.max(now(props), 0), length.value))
 	const share = (time: number): string => `${(Math.min(Math.max(time, 0), length.value) / length.value) * 100}%`
-	const activeIndex = computed(() =>
-		props.cues.findIndex(cue => (props.currentTime ?? 0) >= cue.start && (props.currentTime ?? 0) < cue.end),
-	)
+	const activeIndex = computed(() => props.cues.findIndex(cue => now(props) >= cue.start && now(props) < cue.end))
 	const timeText = computed(() =>
 		formatMessage(UI_AUDIO.TIME, {
 			current: formatMediaTime(position.value, length.value),
@@ -54,7 +53,7 @@ export function useSubtitleTimeline(props: BaseSubtitleEditorProps, emit: BaseSu
 				: `${timeText.value}, ${formatMessage(UI_SUBTITLES.AT_CUE, { n: activeIndex.value + 1 })}`,
 		),
 		onTimelineKeydown: useTimelineKeys(props, emit, () => length.value),
-		playheadStyle: computed(() => ({ left: share(props.currentTime ?? 0) })),
+		playheadStyle: computed(() => ({ left: share(now(props)) })),
 		cueStyle: (cue: SubtitleCue) => ({ left: share(cue.start), width: share(Math.max(cue.end - cue.start, 0)) }),
 		cueLabel: (cue: SubtitleCue, index: number): string =>
 			formatMessage(UI_SUBTITLES.CUE, { n: index + 1, start: formatMediaTime(cue.start), end: formatMediaTime(cue.end) }),

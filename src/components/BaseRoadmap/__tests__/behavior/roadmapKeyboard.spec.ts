@@ -71,4 +71,35 @@ describe('BaseRoadmap: клавиатура', () => {
 		await user.keyboard('{Enter}')
 		expect(emitted()['update:expanded']).toBeUndefined()
 	})
+
+	it('значок темы — быстрый щелчок мышью; с клавиатуры то же: Enter на теме, «Отметить изученной» и «Вернуть в работу»', async () => {
+		const { user, emitted } = await renderRoadmap()
+		const icon = (screen.getByRole('button', { name: /^HTML/ }).closest('[data-topic-id]') as HTMLElement).querySelector(
+			'.base-roadmap__topic-icon',
+		) as HTMLElement
+		expect(icon).toHaveAttribute('aria-hidden', 'true')
+		await user.click(icon)
+		expect(screen.getByRole('button', { name: /^HTML.*изучена/ })).toBeInTheDocument()
+		await user.click(icon)
+		expect(screen.getByRole('button', { name: /^HTML.*доступна/ })).toBeInTheDocument()
+		const mouse = (emitted()['update:progress'] as unknown[][]).length
+
+		screen.getByRole('button', { name: /^HTML/ }).focus()
+		await user.keyboard('{Enter}')
+		const panel = screen.getByRole('complementary', { name: 'Подробности темы' })
+		within(panel).getByRole('button', { name: 'Отметить изученной' }).focus()
+		await user.keyboard('{Enter}')
+		expect(screen.getByRole('button', { name: /^HTML.*изучена/ })).toBeInTheDocument()
+		within(panel).getByRole('button', { name: 'Вернуть в работу' }).focus()
+		await user.keyboard(' ')
+		expect(screen.getByRole('button', { name: /^HTML.*доступна/ })).toBeInTheDocument()
+		expect(emitted()['update:progress']).toHaveLength(mouse * 2)
+	})
+
+	it('значок закрытой темы открывает панель — как Enter на самой теме', async () => {
+		const { user } = await renderRoadmap()
+		const row = screen.getByRole('button', { name: /^CSS/ }).closest('[data-topic-id]') as HTMLElement
+		await user.click(row.querySelector('.base-roadmap__topic-icon') as HTMLElement)
+		expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'CSS' })).toBeInTheDocument()
+	})
 })

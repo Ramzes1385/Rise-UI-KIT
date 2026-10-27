@@ -15,7 +15,8 @@ export const Keyboard: StoryObj<typeof meta> = {
 			description: {
 				story: [
 					'Список слева — `treegrid` по APG, в Tab-порядке одна точка. Up и Down — по строкам, Home и End — к первой и последней, Left сворачивает этап',
-					'или переходит к родителю, Right разворачивает этап или переходит на полосу, Enter и пробел сворачивают и разворачивают этап (на задаче без детей — `task-click`).',
+					'или переходит к родителю, Right разворачивает этап или переходит на полосу, Enter и пробел сворачивают и разворачивают этап (на задаче без детей — `task-click`,',
+					'как щелчок по названию; `task-click` этапа — Enter на его полосе).',
 					'На полосе: Up и Down — к полосе соседней строки, Left и Escape — назад к строке; при `isEditable` Left и Right двигают задачу, Shift со стрелками меняет длительность.',
 				].join('\n'),
 			},
@@ -60,5 +61,8 @@ export const Keyboard: StoryObj<typeof meta> = {
 		await expect(args['onTask-click']).toHaveBeenCalledWith(expect.objectContaining({ id: 'wireframes' }), expect.anything())
 		await userEvent.keyboard('{Escape}')
 		await waitFor(() => expect(row('Прототипы')).toHaveFocus())
+		await userEvent.keyboard('{Enter}')
+		await expect(args['onTask-click']).toHaveBeenCalledTimes(2)
+		await expect(args['onTask-click']).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'wireframes' }), expect.anything())
 	},
 }

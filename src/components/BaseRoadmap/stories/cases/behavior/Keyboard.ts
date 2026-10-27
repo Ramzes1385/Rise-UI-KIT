@@ -10,7 +10,8 @@ export const Keyboard: StoryObj<typeof meta> = {
 			description: {
 				story: [
 					'Клавиатура: Tab идёт по порядку DOM — кнопка этапа (`aria-expanded`), темы этапа, затем панель темы. Enter и пробел на этапе',
-					'раскрывают и сворачивают его, Enter на теме открывает панель, пробел на флажке подтемы отмечает её, Escape закрывает боковую',
+					'раскрывают и сворачивают его, Enter на теме открывает панель, пробел на флажке подтемы отмечает её, «Отметить изученной» и «Вернуть',
+					'в работу» в панели — то же, что щелчок по значку темы мышью. Escape закрывает боковую',
 					'панель и возвращает фокус на тему. Фокус виден кольцом, статус темы озвучивается в `aria-live`.',
 				].join('\n'),
 			},
@@ -38,6 +39,15 @@ export const Keyboard: StoryObj<typeof meta> = {
 		await userEvent.keyboard(' ')
 		await waitFor(() => expect(subtopic).toBeChecked())
 		await waitFor(() => expect(screen.getByText('2 из 3 подтем')).toBeVisible(), { timeout: STORY_WAIT_TIMEOUT })
+
+		const markDone = screen.getByRole('button', { name: 'Отметить изученной' })
+		await tabTo(markDone, userEvent, 20)
+		await userEvent.keyboard('{Enter}')
+		await waitFor(() => expect(canvas.getByRole('button', { name: /^Pinia.*изучена/ })).toBeInTheDocument())
+		const markUndone = await screen.findByRole('button', { name: 'Вернуть в работу' })
+		markUndone.focus()
+		await userEvent.keyboard(' ')
+		await waitFor(() => expect(canvas.queryByRole('button', { name: /^Pinia.*изучена/ })).toBeNull())
 
 		await userEvent.keyboard('{Escape}')
 		await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Pinia' })).toBeNull())
