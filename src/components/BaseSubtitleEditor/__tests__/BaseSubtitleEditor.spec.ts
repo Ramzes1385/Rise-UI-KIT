@@ -17,6 +17,10 @@ function setup(props: Record<string, unknown> = {}) {
 }
 
 describe('BaseSubtitleEditor', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
 	it('parseCueTime и formatCueTime: форматы времени', () => {
 		expect(parseCueTime('62.5')).toBe(62.5)
 		expect(parseCueTime(' 1:02,5 ')).toBe(62.5)
@@ -187,9 +191,24 @@ describe('BaseSubtitleEditor', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Скачать .srt' }))
 		await fireEvent.click(screen.getByRole('button', { name: 'Скачать .vtt' }))
 		expect(click).toHaveBeenCalledTimes(2)
-		expect(revokeObjectURL).toHaveBeenCalledWith('blob:subs')
+		await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:subs'))
 		const exports = (emitted('export') as Array<[{ format: string; text: string }]>).map(([payload]) => payload.format)
 		expect(exports).toEqual(['srt', 'vtt'])
+		click.mockRestore()
+	})
+
+	it('скачивание: blob-URL отзывается после начала скачивания, а не сразу после click', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout'] })
+		const createObjectURL = vi.fn(() => 'blob:later')
+		const revokeObjectURL = vi.fn()
+		Object.assign(URL, { createObjectURL, revokeObjectURL })
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+		setup()
+		await fireEvent.click(screen.getByRole('button', { name: 'Скачать .srt' }))
+		expect(click).toHaveBeenCalledOnce()
+		expect(revokeObjectURL).not.toHaveBeenCalled()
+		vi.runAllTimers()
+		expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:later')
 		click.mockRestore()
 	})
 

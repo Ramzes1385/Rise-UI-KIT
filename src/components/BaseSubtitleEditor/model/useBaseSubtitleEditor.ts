@@ -113,7 +113,7 @@ function useCueFiles(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmi
 			const text = serializeSubtitles(props.cues, format)
 			const url = URL.createObjectURL(new Blob([text], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' }))
 			downloadFile(url, `${props.fileName ?? 'subtitles'}.${format}`)
-			URL.revokeObjectURL(url)
+			setTimeout(() => URL.revokeObjectURL(url))
 			emit('export', { format, text })
 		},
 	}
