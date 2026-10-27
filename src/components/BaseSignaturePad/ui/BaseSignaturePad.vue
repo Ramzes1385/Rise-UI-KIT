@@ -73,23 +73,27 @@ import '../styles/BaseSignaturePad.style.scss'
 import { BaseButton } from '@components/BaseButton'
 import { UI_SIGNATURE_PAD } from '@/locales/messages'
 import { calcDerivedScale } from '@utils/media/iconUtils'
+import { kitDefaults } from '@composables/base/useDefaults'
 import { useBaseSignaturePad } from '../model/useBaseSignaturePad'
 import { SIZE_SCALE_DEFAULT } from '@composables/base/useBaseComponent'
 import { FormFieldError, FormFieldLabel } from '@components/BaseFormField'
 import type { BaseSignaturePadEmits, BaseSignaturePadExpose, BaseSignaturePadProps } from '../types/BaseSignaturePad.types'
 
-const props = withDefaults(defineProps<BaseSignaturePadProps>(), {
-	variant: 'default',
-	modelValue: () => [],
-	label: undefined,
-	placeholder: undefined,
-	width: 400,
-	height: 160,
-	penColor: undefined,
-	lineWidth: 2.5,
-	error: undefined,
-	sizeScale: SIZE_SCALE_DEFAULT,
-})
+const props = withDefaults(
+	defineProps<BaseSignaturePadProps>(),
+	kitDefaults('BaseSignaturePad', {
+		variant: 'default',
+		modelValue: () => [],
+		label: undefined,
+		placeholder: undefined,
+		width: 400,
+		height: 160,
+		penColor: undefined,
+		lineWidth: 2.5,
+		error: undefined,
+		sizeScale: SIZE_SCALE_DEFAULT,
+	}),
+)
 
 const emit = defineEmits<BaseSignaturePadEmits>()
 

@@ -72,19 +72,23 @@ import '../styles/BaseMention.style.scss'
 import { UI_MENTION } from '@/locales/messages'
 import { BaseAvatar } from '@components/BaseAvatar'
 import { useBaseMention } from '../model/useBaseMention'
+import { kitDefaults } from '@composables/base/useDefaults'
 import { SIZE_SCALE_DEFAULT } from '@composables/base/useBaseComponent'
 import { FormFieldError, FormFieldLabel } from '@components/BaseFormField'
 import type { BaseMentionEmits, BaseMentionProps } from '../types/BaseMention.types'
 
-const props = withDefaults(defineProps<BaseMentionProps>(), {
-	modelValue: undefined,
-	options: () => [],
-	trigger: '@',
-	maxSuggestions: 8,
-	rows: 3,
-	isDisabled: false,
-	sizeScale: SIZE_SCALE_DEFAULT,
-})
+const props = withDefaults(
+	defineProps<BaseMentionProps>(),
+	kitDefaults('BaseMention', {
+		modelValue: undefined,
+		options: () => [],
+		trigger: '@',
+		maxSuggestions: 8,
+		rows: 3,
+		isDisabled: false,
+		sizeScale: SIZE_SCALE_DEFAULT,
+	}),
+)
 
 const emit = defineEmits<BaseMentionEmits>()
 
