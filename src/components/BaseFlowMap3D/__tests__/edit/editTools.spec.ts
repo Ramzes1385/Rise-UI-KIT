@@ -434,6 +434,35 @@ describe('перенос узла', () => {
 		expect(blind.overlay.showGhost).not.toHaveBeenCalled()
 	})
 
+	it('размонтирование во время переноса снимает слушатели window: узел не двигается, камера и история не трогаются', async () => {
+		const { parts, controller, overlay, setOrbit } = dragParts()
+		let drag!: ReturnType<typeof useNodeDrag>
+		const Host = defineComponent({
+			setup() {
+				drag = useNodeDrag(parts)
+				return () => null
+			},
+		})
+		const { unmount } = render(Host)
+		const a = snapshot().nodes[0]
+		drag.begin('a', pointerOf('pointerdown', px(a).x, px(a).y) as PointerEvent)
+		window_('pointermove', px(a).x + 60, px(a).y + 60)
+		expect(drag.isDragging.value).toBe(true)
+		const ghosts = overlay.showGhost.mock.calls.length
+		unmount()
+
+		expect(drag.isDragging.value).toBe(false)
+		window_('pointermove', px(a).x + 120, px(a).y + 120)
+		window_('pointerup', px(a).x + 120, px(a).y + 120)
+		window_('pointercancel')
+		await new Promise(resolve => setTimeout(resolve, 5))
+		expect(overlay.showGhost).toHaveBeenCalledTimes(ghosts)
+		expect(setOrbit.mock.calls).toEqual([[false]])
+		expect(overlay.hide).not.toHaveBeenCalled()
+		expect(controller.move).not.toHaveBeenCalled()
+		expect(drag.consumeClick()).toBe(false)
+	})
+
 	it('отмена: без переноса — нет, во время переноса — да с уведомлением; pointercancel гасит перенос', () => {
 		const { parts, notify, overlay, setOrbit } = dragParts()
 		const drag = useNodeDrag(parts)

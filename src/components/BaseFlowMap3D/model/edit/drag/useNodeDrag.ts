@@ -1,5 +1,5 @@
-import { ref } from 'vue'
 import { groundPoint } from './groundRay'
+import { onScopeDispose, ref } from 'vue'
 import { UI_FLOW_MAP_3D } from '@/locales/messages'
 import { footprintOf, gridOf, targetAt } from './gridSnap'
 import type {
@@ -73,14 +73,18 @@ export function useNodeDrag(parts: FlowMap3DDragParts) {
 		setTimeout(() => (state.isClickSpent = false), 0)
 	}
 
-	function stop(): void {
+	function detach(): void {
 		window.removeEventListener('pointermove', onMove)
 		window.removeEventListener('pointerup', onUp)
 		window.removeEventListener('pointercancel', stop)
-		parts.camera.setOrbit(true)
-		parts.getOverlay()?.hide()
 		isDragging.value = false
 		state.session = null
+	}
+
+	function stop(): void {
+		detach()
+		parts.camera.setOrbit(true)
+		parts.getOverlay()?.hide()
 	}
 
 	function onMove(event: PointerEvent): void {
@@ -112,6 +116,8 @@ export function useNodeDrag(parts: FlowMap3DDragParts) {
 		if (wasMoving) parts.notify({ text: UI_FLOW_MAP_3D.EDIT_CANCELLED, kind: 'ok' })
 		return wasMoving
 	}
+
+	onScopeDispose(detach, true)
 
 	const node: FlowMap3DNodeDrag = { isDragging, cancel }
 	return { ...node, begin, consumeClick: () => state.isClickSpent, dispose: stop }
