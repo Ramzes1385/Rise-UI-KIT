@@ -66,7 +66,7 @@ describe('BaseMegaMenu: разметка', () => {
 
 		expect(screen.getByRole('navigation', { name: 'Главное меню' })).toBeInTheDocument()
 		expect(trigger('Продукты')).toHaveAttribute('aria-expanded', 'false')
-		expect(trigger('Продукты')).toHaveAttribute('aria-controls')
+		expect(trigger('Продукты')).not.toHaveAttribute('aria-controls')
 		expect(trigger('Закрыто')).toBeDisabled()
 		expect(screen.getByRole('link', { name: 'Цены' })).toHaveAttribute('href', '/pricing')
 	})
@@ -315,6 +315,29 @@ describe('BaseMegaMenu: клавиатура', () => {
 		await fireEvent.keyDown(document, { key: 'Escape' })
 		expect(trigger('Продукты')).toHaveFocus()
 		expect(trigger('Продукты')).toHaveAttribute('aria-expanded', 'false')
+	})
+})
+
+describe('BaseMegaMenu: aria-controls', () => {
+	it.each([
+		{ view: 'десктоп', width: 1280 },
+		{ view: 'мобильный вид', width: 500 },
+	])('$view: ссылка на панель только у открытого раздела и всегда на элемент в DOM', async ({ width }) => {
+		setViewport(width)
+		render(BaseMegaMenu, { props: { items: ITEMS, trigger: 'click' } })
+		if (width < 1280) await fireEvent.click(screen.getByRole('button', { name: 'Меню' }))
+
+		expect(trigger('Продукты')).not.toHaveAttribute('aria-controls')
+		expect(trigger('Ресурсы')).not.toHaveAttribute('aria-controls')
+
+		await fireEvent.click(trigger('Продукты'))
+		const panelId = trigger('Продукты').getAttribute('aria-controls')
+		expect(panelId).toBeTruthy()
+		expect(document.getElementById(panelId!)).toBeInTheDocument()
+		expect(trigger('Ресурсы')).not.toHaveAttribute('aria-controls')
+
+		await fireEvent.click(trigger('Продукты'))
+		expect(trigger('Продукты')).not.toHaveAttribute('aria-controls')
 	})
 })
 

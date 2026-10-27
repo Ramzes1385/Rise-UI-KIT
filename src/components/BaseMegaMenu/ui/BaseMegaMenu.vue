@@ -38,7 +38,7 @@
 							:disabled="item.isDisabled"
 							:aria-current="item.isActive || undefined"
 							:aria-expanded="isOpen(item)"
-							:aria-controls="panelId(item)"
+							:aria-controls="isOpen(item) ? panelId(item) : undefined"
 							@click="handleTriggerClick(item)"
 							@keydown="handleTriggerKeydown($event, item, items ?? [])">
 							<BaseIcon v-if="item.icon" :name="item.icon" :size-scale="iconScale" class="base-mega-menu__trigger-icon" />

@@ -1,9 +1,9 @@
 import type { Ref } from 'vue'
 import { useUi } from '@composables/base/useUi'
 import { usePopup } from '@composables/overlay/usePopup'
-import { computed, ref, useId, useSlots, watch } from 'vue'
 import { useLayerIndex } from '@composables/app/useLayerStack'
 import { useFocusTrap } from '@composables/overlay/useFocusTrap'
+import { computed, nextTick, ref, useId, useSlots, watch } from 'vue'
 import type { BaseDrawerEmits, DrawerProps } from '../types/BaseDrawer.types'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
 import { useScrollableRegion } from '@composables/interaction/useScrollableRegion'
@@ -91,6 +91,9 @@ function useDrawerDrag(props: DrawerProps, panelRef: Ref<HTMLElement | null>, on
 			if (!shouldClose) return
 			drag.isDismissing.value = true
 			onDismiss()
+			void nextTick(() => {
+				if (props.isOpen) drag.isDismissing.value = false
+			})
 		},
 	}
 }

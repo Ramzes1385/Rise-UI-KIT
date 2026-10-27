@@ -1,9 +1,28 @@
 import '@testing-library/jest-dom/vitest'
 import BaseDrawer from '../ui/BaseDrawer.vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { fireEvent, render, screen } from '@testing-library/vue'
 
 function panel(): HTMLElement {
 	return document.querySelector('.base-drawer__panel') as HTMLElement
+}
+
+function renderControlled(shouldClose: boolean) {
+	const isOpen = ref(true)
+	const onUpdate = vi.fn((value: boolean) => {
+		if (shouldClose) isOpen.value = value
+	})
+	const Parent = defineComponent(() => () => h(BaseDrawer, { isOpen: isOpen.value, title: 'Фильтры', 'onUpdate:isOpen': onUpdate }))
+	render(Parent)
+	return { isOpen, onUpdate }
+}
+
+async function swipeDown(): Promise<void> {
+	Object.defineProperty(panel(), 'offsetHeight', { value: 400, configurable: true })
+	await fireEvent.pointerDown(document.querySelector('.base-drawer__handle') as HTMLElement, { button: 0, clientY: 100, pointerId: 1 })
+	await fireEvent.pointerMove(panel(), { clientY: 300 })
+	await fireEvent.pointerUp(panel())
+	await nextTick()
 }
 
 function setup(props: Record<string, unknown> = {}, slots: Record<string, string> = { default: '<p>Фильтры заказов</p>' }) {
@@ -66,10 +85,25 @@ describe('BaseDrawer unit', () => {
 		expect(panel().style.translate).toBe('0 200px')
 		await fireEvent.pointerUp(panel())
 		expect(emitted()['update:isOpen']).toEqual([[false]])
-		expect(panel().style.translate).toBe('0 100%')
-		await rerender({ isOpen: true, title: 'Фильтры' })
 		await rerender({ isOpen: false })
 		expect(document.querySelector('.base-drawer')).not.toBeInTheDocument()
+	})
+
+	it('управляемый режим: родитель закрыл после свайпа — панель уезжает и пропадает', async () => {
+		const { isOpen, onUpdate } = renderControlled(true)
+		await swipeDown()
+		expect(onUpdate).toHaveBeenCalledWith(false)
+		expect(isOpen.value).toBe(false)
+		expect(document.querySelector('.base-drawer')).not.toBeInTheDocument()
+	})
+
+	it('управляемый режим: родитель не закрыл после свайпа — панель возвращается на место', async () => {
+		const { isOpen, onUpdate } = renderControlled(false)
+		await swipeDown()
+		expect(onUpdate).toHaveBeenCalledWith(false)
+		expect(isOpen.value).toBe(true)
+		expect(screen.getByRole('dialog', { name: 'Фильтры' })).toBeInTheDocument()
+		expect(panel().style.translate).toBe('')
 	})
 
 	it('короткое перетаскивание за шапку возвращает панель', async () => {
