@@ -9,13 +9,51 @@ guardConsole()
 const RU_TIME = /\b\d{2}:\d{2}:\d{2}\b/
 const EN_TIME = /\b\d{1,2}:\d{2}:\d{2}\s[AP]M\b/
 
+const BROWSER_LOCALE = 'en-US'
+const NativeDateTimeFormat = Intl.DateTimeFormat
+const nativeToLocaleString = Date.prototype.toLocaleString
+const nativeToLocaleTimeString = Date.prototype.toLocaleTimeString
+const nativeToLocaleDateString = Date.prototype.toLocaleDateString
+
+beforeEach(() => {
+	vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
+		return new NativeDateTimeFormat(locales ?? BROWSER_LOCALE, options)
+	} as unknown as typeof Intl.DateTimeFormat)
+	Object.assign(Intl.DateTimeFormat, { supportedLocalesOf: NativeDateTimeFormat.supportedLocalesOf })
+	vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(function (
+		this: Date,
+		locales?: Intl.LocalesArgument,
+		options?: Intl.DateTimeFormatOptions,
+	) {
+		return nativeToLocaleString.call(this, locales ?? BROWSER_LOCALE, options)
+	})
+	vi.spyOn(Date.prototype, 'toLocaleTimeString').mockImplementation(function (
+		this: Date,
+		locales?: Intl.LocalesArgument,
+		options?: Intl.DateTimeFormatOptions,
+	) {
+		return nativeToLocaleTimeString.call(this, locales ?? BROWSER_LOCALE, options)
+	})
+	vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(function (
+		this: Date,
+		locales?: Intl.LocalesArgument,
+		options?: Intl.DateTimeFormatOptions,
+	) {
+		return nativeToLocaleDateString.call(this, locales ?? BROWSER_LOCALE, options)
+	})
+})
+
 afterEach(() => {
+	vi.mocked(Intl.DateTimeFormat).mockRestore()
+	vi.mocked(Date.prototype.toLocaleString).mockRestore()
+	vi.mocked(Date.prototype.toLocaleTimeString).mockRestore()
+	vi.mocked(Date.prototype.toLocaleDateString).mockRestore()
 	setLocale('ru')
 })
 
 describe('RISEU-43: время правки — по языку кита, а не браузера', () => {
 	it('история изменений: язык кита ru при браузере en-US — 24-часовое время; смена языка кита на en — время по-английски', async () => {
-		expect(Intl.DateTimeFormat().resolvedOptions().locale).toBe('en-US')
+		expect(Intl.DateTimeFormat().resolvedOptions().locale).toBe(BROWSER_LOCALE)
 		const map = await mountEdit({ data: editData() })
 		map.controller.select(['gw'])
 		await settle()
