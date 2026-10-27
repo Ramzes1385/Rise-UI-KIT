@@ -5,7 +5,7 @@ import type { PresentationLockSource } from '../../types/PresentationModel.types
 
 const FLASH_MS = 4000
 
-function useFlash(index: () => number) {
+export function useFlash(index: () => number) {
 	const flash = ref('')
 	let timer: ReturnType<typeof setTimeout> | undefined
 	const clear = (): void => {

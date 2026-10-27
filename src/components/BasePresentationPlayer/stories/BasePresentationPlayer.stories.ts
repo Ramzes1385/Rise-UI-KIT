@@ -24,6 +24,7 @@ export const SharedAudio = cases.SharedAudio
 export const CustomSlide = cases.CustomSlide
 export const Resume = cases.Resume
 export const Captions = cases.Captions
+export const CaptionsError = cases.CaptionsError
 export const SlideList = cases.SlideList
 export const Speech = cases.Speech
 export const SpeechService = cases.SpeechService

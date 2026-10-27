@@ -185,7 +185,7 @@ export function useBasePresentationPlayer(props: BasePresentationPlayerProps, em
 		...useStageView(flow, controls.playLabel),
 		...useProgressView(props, flow),
 		...content,
-		statusText: computed(() => lock.flash.value || controls.statusText.value),
+		statusText: computed(() => lock.flash.value || content.captionAnnouncement.value || controls.statusText.value),
 		rootStyle: computed(() => ({ aspectRatio: props.aspectRatio })),
 	}
 }

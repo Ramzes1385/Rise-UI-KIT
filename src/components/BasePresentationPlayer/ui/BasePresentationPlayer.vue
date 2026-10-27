@@ -44,7 +44,7 @@
 					</div>
 				</Transition>
 			</div>
-			<PresentationCaptions v-if="captionLines.length" :lines="captionLines" :box-style="captionBoxStyle" />
+			<PresentationCaptions v-if="captionView.lines.length || captionView.error" v-bind="captionView" />
 			<audio
 				ref="audioRef"
 				class="base-media-player__audio"
@@ -378,8 +378,7 @@ const {
 	toggleFullscreen,
 	onMediaPlay,
 	onMediaPause,
-	captionLines,
-	captionBoxStyle,
+	captionView,
 	hasCaptions,
 	isCaptionsOn,
 	toggleCaptions,

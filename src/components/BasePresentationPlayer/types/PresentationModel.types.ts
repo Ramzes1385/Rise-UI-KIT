@@ -274,4 +274,6 @@ export interface PresentationCaptionsProps {
 	lines: MediaCueSegment[][]
 	/** Положение плашки: `left` и `top` в процентах */
 	boxStyle: Record<string, string>
+	/** Сообщение вместо реплики: файл субтитров не загрузился; пустая строка — реплика */
+	error?: string
 }

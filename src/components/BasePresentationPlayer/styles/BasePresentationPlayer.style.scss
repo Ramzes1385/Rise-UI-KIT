@@ -114,6 +114,18 @@
 		cursor: auto;
 	}
 
+	&__caption-box--error .base-media-player__caption-line {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+	}
+
+	&__caption-box--error .base-media-player__icon {
+		flex: none;
+		width: 1em;
+		height: 1em;
+	}
+
 	&__notes {
 		flex: 1;
 		overflow-y: auto;

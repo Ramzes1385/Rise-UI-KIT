@@ -1,6 +1,8 @@
 import { safeUrl } from '../playback/timeline'
+import { useFlash } from '../progress/usePresentationLock'
 import { computed, ref, shallowReactive, watch } from 'vue'
 import type { SubtitleCue } from '@utils/media/subtitleUtils'
+import { UI_PLAYER } from '@components/BaseMediaPlayer/model/messages'
 import { decodeSubtitles, parseSubtitles } from '@utils/media/subtitleUtils'
 import type { PresentationCaptionsSource } from '../../types/PresentationModel.types'
 import { activeCueText, cueLines } from '@components/BaseMediaPlayer/model/captions/subtitles'
@@ -10,21 +12,27 @@ import type { BasePresentationPlayerEmits, BasePresentationPlayerProps } from '.
 async function fetchCues(src: string, credentials: 'include' | 'same-origin'): Promise<SubtitleCue[]> {
 	const response = await fetch(src, { credentials })
 	if (!response.ok) throw new Error(`HTTP ${response.status}`)
-	return parseSubtitles(decodeSubtitles(await response.arrayBuffer()))
+	const cues = parseSubtitles(decodeSubtitles(await response.arrayBuffer()))
+	if (!cues.length) throw new Error('No cues')
+	return cues
 }
 
-function useCueCache(props: BasePresentationPlayerProps) {
+function useCueCache(props: BasePresentationPlayerProps, onError: () => void) {
 	const cache = shallowReactive(new Map<string, SubtitleCue[]>())
+	const failed = shallowReactive(new Set<string>())
 	const requests = new Set<string>()
 	return {
 		cache,
+		failed,
 		async load(src: string): Promise<void> {
 			if (cache.has(src) || requests.has(src)) return
+			failed.delete(src)
 			requests.add(src)
 			try {
 				cache.set(src, await fetchCues(src, props.crossorigin === 'use-credentials' ? 'include' : 'same-origin'))
 			} catch {
-				cache.set(src, [])
+				failed.add(src)
+				onError()
 			} finally {
 				requests.delete(src)
 			}
@@ -37,7 +45,8 @@ export function usePresentationCaptions(
 	emit: BasePresentationPlayerEmits,
 	source: PresentationCaptionsSource,
 ) {
-	const cues = useCueCache(props)
+	const announcer = useFlash(source.index)
+	const cues = useCueCache(props, () => announcer.show(UI_PLAYER.CAPTIONS_ERROR))
 	const isOn = ref(props.isCaptionsOn ?? true)
 	const src = computed(() => (source.isShared() ? safeUrl(props.captions) : safeUrl(props.slides[source.index()]?.captions)))
 	const hasCaptions = computed(() =>
@@ -57,15 +66,19 @@ export function usePresentationCaptions(
 		{ immediate: true },
 	)
 
+	const lines = computed(() => {
+		const url = src.value
+		if (!url || !isOn.value) return []
+		return cueLines(activeCueText(cues.cache.get(url) ?? [], source.time()))
+	})
+	const error = computed(() => (src.value && isOn.value && cues.failed.has(src.value) ? UI_PLAYER.CAPTIONS_ERROR : ''))
+	const boxStyle = { left: `${MEDIA_CAPTION_PRESETS.bottom.x}%`, top: `${MEDIA_CAPTION_PRESETS.bottom.y}%` }
+
 	return {
 		hasCaptions,
-		captionBoxStyle: { left: `${MEDIA_CAPTION_PRESETS.bottom.x}%`, top: `${MEDIA_CAPTION_PRESETS.bottom.y}%` },
 		isCaptionsOn: computed(() => isOn.value && hasCaptions.value),
-		captionLines: computed(() => {
-			const url = src.value
-			if (!url || !isOn.value) return []
-			return cueLines(activeCueText(cues.cache.get(url) ?? [], source.time()))
-		}),
+		captionView: computed(() => ({ lines: lines.value, error: error.value, boxStyle })),
+		captionAnnouncement: announcer.flash,
 		toggleCaptions(): void {
 			if (!hasCaptions.value) return
 			isOn.value = !isOn.value

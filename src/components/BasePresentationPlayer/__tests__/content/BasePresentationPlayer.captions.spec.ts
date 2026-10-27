@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeMedia } from '@components/BaseMediaPlayer/__tests__/utils/BaseMediaPlayer.test-utils'
-import { advance, captionText, contentSlides, mountContent, press, stubCaptionsFetch } from '../utils/presentationContent.test-utils'
+import {
+	advance,
+	captionText,
+	contentSlides,
+	mountContent,
+	press,
+	statusText,
+	stubCaptionsFetch,
+} from '../utils/presentationContent.test-utils'
 
 const VTT = 'WEBVTT\n\n00:00.000 --> 00:02.000\nПривет, <i>мир</i>\n\n00:02.000 --> 00:04.000\nВторая реплика\n'
 const SRT = '1\n00:00:00,000 --> 00:00:03,000\nОбщая дорожка\n\n2\n00:00:05,000 --> 00:00:08,000\nВторой слайд дорожки\n'
@@ -79,18 +87,73 @@ describe('BasePresentationPlayer — субтитры озвучки', () => {
 		expect(fetchMock).toHaveBeenCalledWith('/s1.vtt', { credentials: 'include' })
 	})
 
-	it('ошибка загрузки или сети — субтитров нет, без сообщения, кнопка остаётся', async () => {
+	it('ошибка загрузки — сообщение из словаря на месте субтитров и в live-регионе, кнопка остаётся', async () => {
 		const fetchMock = stubCaptionsFetch({})
 		const wrapper = await mountContent({ slides: [...contentSlides(1, { captions: '/missing.vtt' }), ...contentSlides(1)] })
 		wrapper.vm.play()
 		await advance(500)
 		expect(fetchMock).toHaveBeenCalledTimes(1)
-		expect(wrapper.find('.base-media-player__captions').exists()).toBe(false)
-		expect(captionsButton(wrapper).exists()).toBe(true)
+		expect(wrapper.find('.base-presentation-player__caption-box--error').exists()).toBe(true)
+		expect(captionText(wrapper)).toBe('Не удалось загрузить субтитры')
+		expect(wrapper.find('.base-presentation-player__caption-box--error [data-icon="captions-off"]').exists()).toBe(true)
+		expect(statusText(wrapper)).toBe('Не удалось загрузить субтитры')
+		expect(captionsButton(wrapper).attributes('aria-pressed')).toBe('true')
+		await advance(4000)
+		expect(statusText(wrapper)).not.toBe('Не удалось загрузить субтитры')
+		expect(captionText(wrapper)).toBe('Не удалось загрузить субтитры')
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+	})
+
+	it('ошибка не кэшируется: повтор при следующем включении субтитров, успех — реплики', async () => {
+		const fetchMock = stubCaptionsFetch({})
 		fetchMock.mockRejectedValueOnce(new TypeError('network'))
-		await wrapper.setProps({ slides: contentSlides(1, { captions: '/offline.vtt' }) })
+		const wrapper = await mountContent({ slides: contentSlides(1, { captions: '/s1.vtt' }) })
+		wrapper.vm.play()
+		await advance(500)
+		expect(captionText(wrapper)).toBe('Не удалось загрузить субтитры')
+		await captionsButton(wrapper).trigger('click')
+		expect(wrapper.find('.base-media-player__captions').exists()).toBe(false)
+		fetchMock.mockImplementationOnce(async () => new Response(VTT))
+		await captionsButton(wrapper).trigger('click')
 		await advance(0)
 		expect(fetchMock).toHaveBeenCalledTimes(2)
+		expect(wrapper.find('.base-presentation-player__caption-box--error').exists()).toBe(false)
+		expect(captionText(wrapper)).toBe('Привет, мир')
+	})
+
+	it('ошибка не кэшируется: повтор при возврате к слайду, сообщение — только у слайда с ошибкой', async () => {
+		const fetchMock = stubCaptionsFetch({ '/s2.vtt': VTT })
+		const wrapper = await mountContent({
+			slides: [
+				...contentSlides(1, { captions: '/s1.vtt' }),
+				...contentSlides(1, { captions: '/s2.vtt' }).map(s => ({ ...s, id: 'b' })),
+			],
+		})
+		await advance(0)
+		expect(captionText(wrapper)).toBe('Не удалось загрузить субтитры')
+		wrapper.vm.goTo(1)
+		await advance(0)
+		expect(wrapper.find('.base-presentation-player__caption-box--error').exists()).toBe(false)
+		expect(statusText(wrapper)).not.toBe('Не удалось загрузить субтитры')
+		wrapper.vm.goTo(0)
+		await advance(0)
+		expect(fetchMock.mock.calls.filter(([url]) => url === '/s1.vtt')).toHaveLength(2)
+		expect(captionText(wrapper)).toBe('Не удалось загрузить субтитры')
+	})
+
+	it('файл без реплик (не субтитры) — тоже ошибка, как у BaseMediaPlayer', async () => {
+		stubCaptionsFetch({ '/page.vtt': '<!doctype html><title>404</title>' })
+		const wrapper = await mountContent({ slides: contentSlides(1, { captions: '/page.vtt' }) })
+		await advance(0)
+		expect(captionText(wrapper)).toBe('Не удалось загрузить субтитры')
+	})
+
+	it('ошибка сети при выключенных субтитрах не показывается', async () => {
+		const fetchMock = stubCaptionsFetch({})
+		const wrapper = await mountContent({ slides: contentSlides(1, { captions: '/s1.vtt' }) })
+		await advance(0)
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+		await wrapper.setProps({ isCaptionsOn: false })
 		expect(wrapper.find('.base-media-player__captions').exists()).toBe(false)
 	})
 
