@@ -43,7 +43,7 @@ describe('useToolbarKeyboard: ввод через IME', () => {
 
 	it('кнопка панели: нажатие с keyCode 229 фокус не переносит', () => {
 		const wrapper = mountToolbar('<button>A</button><button>B</button>')
-		const [first, second] = [...wrapper.element.querySelectorAll<HTMLElement>('button')]
+		const [first, second] = [...(wrapper.element as HTMLElement).querySelectorAll<HTMLElement>('button')]
 		first.focus()
 		press(first, 'ArrowRight', { keyCode: 229 })
 		expect(document.activeElement).toBe(first)
