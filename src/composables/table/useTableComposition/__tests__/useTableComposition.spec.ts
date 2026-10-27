@@ -10,6 +10,7 @@ type Options = {
 	isLoading?: boolean
 	hasSearch?: boolean
 	sortLocale?: string
+	rows?: TableRow[]
 	selectAllScope?: TableSelectAllScope
 }
 
@@ -31,7 +32,7 @@ function setup(opts: Options = {}) {
 		defineComponent({
 			setup() {
 				api = useTableComposition({
-					rows: computed(() => ROWS),
+					rows: computed(() => opts.rows ?? ROWS),
 					columns: computed(() => COLUMNS),
 					loadMode: computed(() => opts.loadMode ?? 'pagination'),
 					pageSize: computed(() => opts.pageSize ?? 2),
@@ -279,14 +280,18 @@ describe('useTableComposition', () => {
 			wrapper.unmount()
 		})
 
-		it('сортировка по строковой колонке учитывает sortLocale', () => {
-			const { api, wrapper } = setup({ sortLocale: 'ru' })
+		it.each([
+			['sv', ['a', 'z', 'ä']],
+			['de', ['a', 'ä', 'z']],
+		] as const)('sortLocale %s: строки сортируются по правилам этого языка, а не языка кита', (sortLocale, expected) => {
+			const rows: TableRow[] = ['z', 'ä', 'a'].map((name, index) => ({ id: index + 1, data: { name, age: 20 } }))
+			const { api, wrapper } = setup({ sortLocale, rows })
 
 			api.handleSort({ key: 'name', label: 'Имя', isSortable: true })
+			expect(api.processedRows.value.map(row => row.data.name)).toEqual(expected)
 			api.handleSort({ key: 'name', label: 'Имя', isSortable: true })
-
 			expect(api.getSortDirection('name')).toBe('desc')
-			expect(api.processedRows.value.map(row => row.id)).toEqual([5, 4, 3, 2, 1])
+			expect(api.processedRows.value.map(row => row.data.name)).toEqual([...expected].reverse())
 			wrapper.unmount()
 		})
 

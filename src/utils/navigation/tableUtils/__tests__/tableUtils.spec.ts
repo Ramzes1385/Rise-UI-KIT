@@ -259,6 +259,37 @@ describe('tableUtils', () => {
 			expect(createSortComparator()(toSortKey('a'), toSortKey('b'), 'desc')).toBeGreaterThan(0)
 		})
 
+		describe('sortLocale: порядок зависит от языка', () => {
+			const LETTERS = ['ö', 'z', 'a', 'ä', 'o', 'å']
+			const GERMAN = ['a', 'å', 'ä', 'o', 'ö', 'z']
+			const SWEDISH = ['a', 'o', 'z', 'å', 'ä', 'ö']
+			const sortBy = (comparator: ReturnType<typeof createSortComparator>, direction: 'asc' | 'desc' = 'asc'): string[] =>
+				[...LETTERS].sort((a, b) => comparator(toSortKey(a), toSortKey(b), direction))
+
+			afterEach(() => setLocale('ru'))
+
+			it('явный язык сортирует по своим правилам: в de «ä» рядом с «a», в sv — после «z»', () => {
+				expect(sortBy(createSortComparator('de'))).toEqual(GERMAN)
+				expect(sortBy(createSortComparator('sv'))).toEqual(SWEDISH)
+				expect(sortBy(createSortComparator('sv'), 'desc')).toEqual([...SWEDISH].reverse())
+			})
+
+			it('явный язык важнее языка кита', () => {
+				setLocale(defineLocale(en, { intl: 'de-DE' }))
+				expect(sortBy(createSortComparator('sv'))).toEqual(SWEDISH)
+				setLocale(defineLocale(en, { intl: 'sv-SE' }))
+				expect(sortBy(createSortComparator('de'))).toEqual(GERMAN)
+			})
+
+			it('без явного языка — правила языка кита', () => {
+				setLocale(defineLocale(en, { intl: 'sv-SE' }))
+				expect(sortBy(createSortComparator())).toEqual(SWEDISH)
+				expect([...LETTERS].sort((a, b) => compareSortKeys(toSortKey(a), toSortKey(b), 'asc'))).toEqual(SWEDISH)
+				setLocale(defineLocale(en, { intl: 'de-DE' }))
+				expect(sortBy(createSortComparator())).toEqual(GERMAN)
+			})
+		})
+
 		it('даёт транзитивный порядок для смеси значений (Array.sort получает корректный компаратор)', () => {
 			// Значения обёрнуты в объекты, как строки таблицы: «голые» undefined Array.sort уносит в конец без компаратора
 			const cells = [30, undefined, 10, '—', 20, null, 'abc', 5].map(value => ({ value }))
