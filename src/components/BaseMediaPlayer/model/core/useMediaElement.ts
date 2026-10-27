@@ -1,10 +1,11 @@
-import { computed, reactive, readonly, watch } from 'vue'
+import { watch, computed, reactive, readonly, onScopeDispose } from 'vue'
 import type {
 	MediaState,
 	MediaActions,
 	MediaErrorCode,
 	MediaTimeRange,
 	MediaElementRef,
+	MediaPendingResume,
 	MediaPlayerError,
 } from '../../types/playback/MediaCore.types'
 
@@ -132,12 +133,24 @@ function createSeek(state: MediaState, media: MediaElementRef): MediaActions['se
 }
 
 function createRetry(state: MediaState, media: MediaElementRef, resume: (time: number) => void): MediaActions['retry'] {
+	let pending: MediaPendingResume | null = null
+	const cancel = (): void => {
+		pending?.element.removeEventListener('loadedmetadata', pending.handler)
+		pending = null
+	}
+	onScopeDispose(cancel)
 	return () => {
 		const element = media.value
 		if (!element) return
-		const time = state.currentTime
+		const time = pending?.time ?? state.currentTime
+		cancel()
 		state.error = null
-		element.addEventListener('loadedmetadata', () => resume(time), { once: true })
+		const handler = (): void => {
+			pending = null
+			resume(time)
+		}
+		pending = { element, time, handler }
+		element.addEventListener('loadedmetadata', handler, { once: true })
 		element.load()
 	}
 }

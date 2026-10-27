@@ -195,6 +195,77 @@ describe('useMediaElement', () => {
 		expect(fake.play).toHaveBeenCalledOnce()
 	})
 
+	it('повторы после неудачных загрузок не копят обработчики: один resume с позиции до первого сбоя', async () => {
+		const { element, fake, state, actions } = setup({ duration: 60 })
+		const removeSpy = vi.spyOn(element, 'removeEventListener')
+
+		actions.seek(20)
+		fake.update({ error: { code: 2 } }, 'error')
+		actions.retry()
+		for (let attempt = 0; attempt < 2; attempt += 1) {
+			fake.update({ currentTime: 0, error: { code: 2 } }, 'timeupdate')
+			fake.emit('error')
+			actions.retry()
+		}
+		expect(state.error).toBeNull()
+		expect(fake.load).toHaveBeenCalledTimes(3)
+
+		fake.update({ currentTime: 0, error: null }, 'loadedmetadata')
+		await flushPromises()
+		expect(fake.values.currentTime).toBe(20)
+		expect(fake.play).toHaveBeenCalledOnce()
+
+		fake.update({ currentTime: 30 }, 'loadedmetadata')
+		await flushPromises()
+		expect(fake.values.currentTime).toBe(30)
+		expect(fake.play).toHaveBeenCalledOnce()
+		expect(removeSpy.mock.calls.filter(([type]) => type === 'loadedmetadata')).toHaveLength(2)
+	})
+
+	it('после успешного повтора следующий retry берёт текущую позицию', async () => {
+		const { fake, actions } = setup({ duration: 60 })
+
+		actions.seek(20)
+		actions.retry()
+		fake.update({ error: null }, 'loadedmetadata')
+		await flushPromises()
+		actions.seek(40)
+		actions.retry()
+		fake.update({ currentTime: 0 }, 'loadedmetadata')
+		await flushPromises()
+		expect(fake.values.currentTime).toBe(40)
+		expect(fake.play).toHaveBeenCalledTimes(2)
+	})
+
+	it('смена элемента между повторами снимает обработчик со старого', async () => {
+		const { element, fake, media, actions } = setup({ duration: 60 })
+		const next = document.createElement('video')
+		const nextFake = fakeMedia(next, { duration: 60 })
+
+		actions.seek(20)
+		actions.retry()
+		media.value = next
+		await nextTick()
+		actions.retry()
+		fake.update({}, 'loadedmetadata')
+		await flushPromises()
+		expect(fake.play).not.toHaveBeenCalled()
+		expect(element.currentTime).toBe(20)
+		nextFake.update({}, 'loadedmetadata')
+		await flushPromises()
+		expect(nextFake.play).toHaveBeenCalledOnce()
+	})
+
+	it('при размонтировании ожидающий resume снимается', async () => {
+		const { fake, wrapper, actions } = setup({ duration: 60 })
+
+		actions.retry()
+		wrapper.unmount()
+		fake.update({}, 'loadedmetadata')
+		await flushPromises()
+		expect(fake.play).not.toHaveBeenCalled()
+	})
+
 	it('без элемента команды ничего не делают', async () => {
 		const { result } = withSetup(() => useMediaElement(ref(null)))
 		const { actions, state } = result

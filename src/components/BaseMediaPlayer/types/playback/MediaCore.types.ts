@@ -3,6 +3,13 @@ import type { Ref } from 'vue'
 /** Ссылка на медиаэлемент: null до монтирования */
 export type MediaElementRef = Readonly<Ref<HTMLMediaElement | null>>
 
+/** Ожидающее продолжение после `retry`: элемент, позиция до первого сбоя и обработчик `loadedmetadata`, который снимается при следующем повторе. */
+export interface MediaPendingResume {
+	element: HTMLMediaElement
+	time: number
+	handler: () => void
+}
+
 export interface MediaSourceItem {
 	/** Адрес: относительный путь или http:, https:, blob:; остальные схемы отбрасываются */
 	src: string
