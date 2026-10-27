@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { createUiKitPlugin } from '@/plugin'
-import BaseMention from '../ui/BaseMention.vue'
+import BaseMention from '../../ui/BaseMention.vue'
 import { fireEvent, render, screen } from '@testing-library/vue'
 
 const OPTIONS = [
