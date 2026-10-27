@@ -3,7 +3,7 @@ import { formatMessage } from '@/locales/state'
 import { useUi } from '@composables/base/useUi'
 import { UI_SUBTITLES } from '@/locales/messages'
 import { nextTick, reactive, ref, useId } from 'vue'
-import { downloadFile } from '@utils/media/fileUtils'
+import { downloadBlob } from '@utils/media/fileUtils'
 import { formatCueTime, parseCueTime } from './cueTime'
 import { useSubtitleTimeline } from './useSubtitleTimeline'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
@@ -109,9 +109,10 @@ function useCueFiles(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmi
 		},
 		exportFile(format: SubtitleFormat): void {
 			const text = serializeSubtitles(props.cues, format)
-			const url = URL.createObjectURL(new Blob([text], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' }))
-			downloadFile(url, `${props.fileName ?? 'subtitles'}.${format}`)
-			setTimeout(() => URL.revokeObjectURL(url))
+			downloadBlob(
+				new Blob([text], { type: format === 'vtt' ? 'text/vtt' : 'application/x-subrip' }),
+				`${props.fileName ?? 'subtitles'}.${format}`,
+			)
 			emit('export', { format, text })
 		},
 	}

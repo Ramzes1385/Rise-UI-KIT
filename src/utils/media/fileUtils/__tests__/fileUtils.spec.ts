@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { setLocale } from '@/locales/state'
 import {
 	createImagePreview,
+	downloadBlob,
 	downloadFile,
 	formatAcceptHint,
 	formatFileSize,
@@ -285,6 +286,32 @@ describe('fileUtils', () => {
 			downloadFile('javascript:alert(document.cookie)', 'x.txt')
 			expect(clickSpy).not.toHaveBeenCalled()
 			expect(warnSpy).toHaveBeenCalledOnce()
+		})
+	})
+
+	describe('downloadBlob', () => {
+		afterEach(() => {
+			vi.useRealTimers()
+			vi.restoreAllMocks()
+		})
+
+		it('скачивает Blob по временному blob:-адресу и отзывает адрес по таймеру после клика', () => {
+			vi.useFakeTimers()
+			const blob = new Blob(['WEBVTT'], { type: 'text/vtt' })
+			const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/subs')
+			const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+			const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+				expect(this.getAttribute('href')).toBe('blob:http://localhost/subs')
+				expect(this.download).toBe('lecture.vtt')
+				expect(revokeSpy).not.toHaveBeenCalled()
+			})
+			downloadBlob(blob, 'lecture.vtt')
+			expect(createSpy).toHaveBeenCalledExactlyOnceWith(blob)
+			expect(clickSpy).toHaveBeenCalledOnce()
+			expect(revokeSpy).not.toHaveBeenCalled()
+			vi.runAllTimers()
+			expect(revokeSpy).toHaveBeenCalledExactlyOnceWith('blob:http://localhost/subs')
+			expect(document.querySelector('a[download]')).toBeNull()
 		})
 	})
 })

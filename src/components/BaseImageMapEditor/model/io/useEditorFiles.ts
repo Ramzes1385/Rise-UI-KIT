@@ -1,11 +1,12 @@
 import { ref } from 'vue'
 import { formatMessage } from '@/locales/state'
+import { downloadBlob } from '@utils/media/fileUtils'
 import { UI_IMAGE_MAP_EDITOR } from '@/locales/messages'
 import { cleanSvg } from '@components/BaseImageMap/model/svg/sanitizeSvg'
 import { addLayer, allIds, createId, layerObjects, patchLayer } from '../document/editorOps'
 import type { EditorContext, EditorFilesOptions } from '../../types/imageMapEditorInternal.types'
 import type { ImageMapData, ImageMapLayer } from '@components/BaseImageMap/types/imageMapData.types'
-import { downloadText, fileTitle, imageSize, isSvgFile, parseMap, readDataUrl, svgCandidates, svgSize } from './editorFiles'
+import { fileTitle, imageSize, isSvgFile, parseMap, readDataUrl, svgCandidates, svgSize } from './editorFiles'
 
 async function readBackground(file: File): Promise<Partial<ImageMapLayer> | undefined> {
 	if (isSvgFile(file)) {
@@ -86,7 +87,7 @@ function useJson(ctx: EditorContext, options: EditorFilesOptions) {
 		importJson,
 		exportJson,
 		openJson: () => jsonInputRef.value?.click(),
-		exportFile: () => downloadText(exportJson(), options.getFileName()),
+		exportFile: () => downloadBlob(new Blob([exportJson()], { type: 'application/json' }), options.getFileName()),
 		async handleJsonFile(event: Event): Promise<void> {
 			const file = inputFile(event)
 			if (file) importJson(await file.text())

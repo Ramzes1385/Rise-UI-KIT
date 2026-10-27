@@ -115,15 +115,6 @@ export function parseMap(text: string): ImageMapData | undefined {
 	return value as unknown as ImageMapData
 }
 
-export function downloadText(text: string, fileName: string): void {
-	const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-	const link = document.createElement('a')
-	link.href = url
-	link.download = fileName
-	link.click()
-	setTimeout(() => URL.revokeObjectURL(url))
-}
-
 export function svgCandidates(container: HTMLElement | null, prefix: string, taken: Set<string>): SvgCandidate[] {
 	if (!container) return []
 	return [...container.querySelectorAll(`[id^="${prefix}"]`)]

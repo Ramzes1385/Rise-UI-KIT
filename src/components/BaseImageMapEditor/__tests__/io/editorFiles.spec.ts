@@ -1,4 +1,4 @@
-import { downloadText, fileTitle, imageSize, isSvgFile, parseMap, readDataUrl, svgCandidates, svgSize } from '../../model/io/editorFiles'
+import { fileTitle, imageSize, isSvgFile, parseMap, readDataUrl, svgCandidates, svgSize } from '../../model/io/editorFiles'
 
 class FakeImage {
 	static mode: 'load' | 'zero' | 'error' = 'load'
@@ -208,33 +208,6 @@ describe('editorFiles: parseMap', () => {
 			{ nodes: [], edges: [], transitions: [{ id: 't', nodes: [1] }] },
 		])
 			expect(map(routes)).toBeUndefined()
-	})
-})
-
-describe('editorFiles: downloadText', () => {
-	it('создаёт ссылку на Blob, кликает и освобождает URL после клика', async () => {
-		const createObjectURL = vi.fn(() => 'blob:map')
-		const revokeObjectURL = vi.fn()
-		vi.stubGlobal(
-			'URL',
-			class extends URL {
-				static createObjectURL = createObjectURL
-				static revokeObjectURL = revokeObjectURL
-			},
-		)
-		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
-		downloadText('{"a":1}', 'map.json')
-		expect(createObjectURL).toHaveBeenCalledTimes(1)
-		const blob = createObjectURL.mock.calls[0] as unknown as [Blob]
-		expect(blob[0]).toBeInstanceOf(Blob)
-		expect(blob[0].type).toBe('application/json')
-		expect(click).toHaveBeenCalledTimes(1)
-		const link = click.mock.contexts[0] as HTMLAnchorElement
-		expect(link.download).toBe('map.json')
-		expect(link.href).toBe('blob:map')
-		expect(revokeObjectURL).not.toHaveBeenCalled()
-		await new Promise(resolve => setTimeout(resolve))
-		expect(revokeObjectURL).toHaveBeenCalledWith('blob:map')
 	})
 })
 

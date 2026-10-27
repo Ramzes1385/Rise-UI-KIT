@@ -165,4 +165,24 @@ function downloadFile(url: string, filename: string): void {
 	document.body.removeChild(link)
 }
 
-export { createImagePreview, downloadFile, formatAcceptHint, formatFileSize, getExtension, getFileIcon, getFileIconName, validateFile }
+/**
+ * Скачать Blob под именем `fileName`: временный `blob:`-адрес → {@link downloadFile} → отзыв адреса по таймеру,
+ * когда скачивание уже началось (отзыв сразу после клика в части браузеров обрывает скачивание).
+ */
+function downloadBlob(blob: Blob, fileName: string): void {
+	const url = URL.createObjectURL(blob)
+	downloadFile(url, fileName)
+	setTimeout(() => URL.revokeObjectURL(url))
+}
+
+export {
+	createImagePreview,
+	downloadBlob,
+	downloadFile,
+	formatAcceptHint,
+	formatFileSize,
+	getExtension,
+	getFileIcon,
+	getFileIconName,
+	validateFile,
+}

@@ -1,5 +1,6 @@
 export {
 	createImagePreview,
+	downloadBlob,
 	downloadFile,
 	formatAcceptHint,
 	formatFileSize,

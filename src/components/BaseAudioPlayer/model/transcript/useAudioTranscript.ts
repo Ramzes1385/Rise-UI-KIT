@@ -1,6 +1,6 @@
 import { formatMessage } from '@/locales/state'
 import { UI_TRANSCRIPT } from '@/locales/messages'
-import { downloadFile } from '@utils/media/fileUtils'
+import { downloadBlob } from '@utils/media/fileUtils'
 import { foldSearchText } from '@utils/data/textUtils'
 import { formatMediaTime } from '@utils/media/mediaUtils'
 import { useTranscriptScroll } from './useTranscriptScroll'
@@ -82,9 +82,7 @@ export function useAudioTranscript(props: BaseAudioPlayerProps, emit: BaseAudioP
 		},
 		downloadTranscript(): void {
 			const text = transcriptToText(cues.value, playback.duration())
-			const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-			downloadFile(url, transcriptFileName(props.title))
-			setTimeout(() => URL.revokeObjectURL(url))
+			downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), transcriptFileName(props.title))
 		},
 		onPanelKeydown(event: KeyboardEvent): void {
 			if (event.key !== 'Escape') return
