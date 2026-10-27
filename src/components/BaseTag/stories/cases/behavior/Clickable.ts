@@ -1,6 +1,6 @@
-import { expect } from 'storybook/test'
 import BaseTag from '../../../ui/BaseTag.vue'
 import type meta from '../../BaseTag.stories'
+import { waitFor, expect } from 'storybook/test'
 import type { StoryObj } from '@storybook/vue3-vite'
 import { storySource, tabTo, useStorySetup } from '@/stories/helpers'
 
@@ -32,8 +32,11 @@ export const Clickable: StoryObj<typeof meta> = {
 	play: async ({ canvas, userEvent }) => {
 		const tag = canvas.getByRole('button', { name: 'Показать похожие' })
 		await tabTo(tag, userEvent)
+		const status = canvas.getByRole('status')
 		await userEvent.keyboard('{Enter}')
+		await waitFor(() => expect(status).toHaveTextContent('Нажатий: 1'))
 		await userEvent.keyboard(' ')
-		await expect(canvas.getByRole('status')).toHaveTextContent('Нажатий: 2')
+		await waitFor(() => expect(status).toHaveTextContent('Нажатий: 2'))
+		await expect(tag).toHaveFocus()
 	},
 }

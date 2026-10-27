@@ -1,4 +1,4 @@
-import { expect } from 'storybook/test'
+import { waitFor, expect } from 'storybook/test'
 import type { StoryObj } from '@storybook/vue3-vite'
 import type meta from '../../BaseFileManager.stories'
 import { tabTo, storySource } from '@/stories/helpers'
@@ -33,8 +33,10 @@ export const WithError: StoryObj<typeof meta> = {
 		await expect(alert).toHaveTextContent('Нет связи с сервером')
 		await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
 
-		await tabTo(canvas.getByRole('button', { name: 'Повторить' }), userEvent, 40)
+		const retry = canvas.getByRole('button', { name: 'Повторить' })
+		await tabTo(retry, userEvent, 40)
 		await userEvent.keyboard('{Enter}')
-		await expect(args.onRetry).toHaveBeenCalledTimes(1)
+		await waitFor(() => expect(args.onRetry).toHaveBeenCalledTimes(1))
+		await expect(retry).toHaveFocus()
 	},
 }

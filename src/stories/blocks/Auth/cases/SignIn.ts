@@ -73,11 +73,12 @@ export const SignIn: StoryObj<typeof meta> = {
 		await userEvent.click(canvas.getByRole('button', { name: 'Войти' }))
 		const email = canvas.getByRole('textbox', { name: 'E-mail' })
 		await waitFor(() => expect(email).toHaveFocus())
-		await expect(email).toHaveAccessibleDescription('Введите e-mail, например name@example.com')
+		await waitFor(() => expect(email).toHaveAccessibleDescription('Введите e-mail, например name@example.com'))
 
 		await userEvent.type(email, 'anna@example.com')
 		await userEvent.type(canvas.getByLabelText(/^Пароль/), 'rise-2026!')
 		await userEvent.click(canvas.getByRole('button', { name: 'Войти' }))
-		await waitFor(() => expect(canvas.getByText('Вы вошли как anna@example.com')).toHaveAttribute('role', 'status'))
+		await expect(await canvas.findByText('Вы вошли как anna@example.com')).toHaveAttribute('role', 'status')
+		await waitFor(() => expect(email).not.toHaveAccessibleDescription())
 	},
 }
