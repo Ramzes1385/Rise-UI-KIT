@@ -103,10 +103,10 @@ describe('BaseSubtitleEditor', () => {
 		expect(emitted('update:cues')).toHaveLength(1)
 	})
 
-	it('шкала: подсказка «Клик по шкале — перемотать» на пустом месте, у блока — своя подсказка', async () => {
+	it('шкала: подсказка «Клик или стрелки — перемотать» на пустом месте, у блока — своя подсказка', async () => {
 		const { container } = setup()
 		await fireEvent.mouseEnter(container.querySelector('.base-subtitle-editor__track') as HTMLElement)
-		expect(await screen.findByRole('tooltip')).toHaveTextContent('Клик по шкале — перемотать')
+		expect(await screen.findByRole('tooltip')).toHaveTextContent('Клик или стрелки — перемотать')
 	})
 
 	it('ошибка времени озвучивается живой областью после монтирования; исправление её очищает', async () => {

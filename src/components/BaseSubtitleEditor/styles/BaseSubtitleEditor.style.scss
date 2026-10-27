@@ -40,6 +40,7 @@
 		border-radius: sz(var(--rise-radius-sm));
 		background-color: ct(subtitle-editor-timeline, bg, var(--rise-bg-accented));
 		cursor: pointer;
+		@include focus-ring;
 	}
 
 	&__track {

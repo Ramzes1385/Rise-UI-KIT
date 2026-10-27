@@ -32,7 +32,17 @@
 				{{ exportLabel(format) }}
 			</BaseButton>
 		</div>
-		<div :class="[ui('timeline'), classes.timeline]" aria-hidden="true" @click="seekTimeline">
+		<div
+			:class="[ui('timeline'), classes.timeline]"
+			role="slider"
+			tabindex="0"
+			:aria-label="UI_SUBTITLES.TIMELINE"
+			aria-valuemin="0"
+			:aria-valuemax="timelineMax"
+			:aria-valuenow="timelineNow"
+			:aria-valuetext="timelineText"
+			@click="seekTimeline"
+			@keydown="onTimelineKeydown">
 			<BaseTooltip :text="UI_SUBTITLES.TIMELINE_HINT" is-wrapperless>
 				<span class="base-subtitle-editor__track"></span>
 			</BaseTooltip>
@@ -42,7 +52,7 @@
 					:style="cueStyle(cue)"
 					@click.stop="goTo(index)"></span>
 			</BaseTooltip>
-			<span :class="ui('playhead')" :style="playheadStyle"></span>
+			<span :class="ui('playhead')" :style="playheadStyle" aria-hidden="true"></span>
 		</div>
 		<BaseEmpty
 			v-if="!cues.length && !leavingCount"
@@ -161,6 +171,10 @@ const {
 	cueStyle,
 	cueLabel,
 	seekTimeline,
+	timelineMax,
+	timelineNow,
+	timelineText,
+	onTimelineKeydown,
 	goTo,
 	idPrefix,
 	label,

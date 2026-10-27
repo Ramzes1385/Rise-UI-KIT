@@ -2,16 +2,14 @@ import { useCueKeys } from './useCueKeys'
 import { formatMessage } from '@/locales/state'
 import { useUi } from '@composables/base/useUi'
 import { UI_SUBTITLES } from '@/locales/messages'
+import { nextTick, reactive, ref, useId } from 'vue'
 import { downloadFile } from '@utils/media/fileUtils'
 import { formatCueTime, parseCueTime } from './cueTime'
-import { formatMediaTime } from '@utils/media/mediaUtils'
-import { computed, nextTick, reactive, ref, useId } from 'vue'
+import { useSubtitleTimeline } from './useSubtitleTimeline'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
 import type { SubtitleCue, SubtitleFormat } from '@utils/media/subtitleUtils'
 import { decodeSubtitles, parseSubtitles, serializeSubtitles } from '@utils/media/subtitleUtils'
 import type { BaseSubtitleEditorEmits, BaseSubtitleEditorProps, CueEntry } from '../types/BaseSubtitleEditor.types'
-
-const FALLBACK_DURATION = 10
 
 function sorted(entries: CueEntry[]): CueEntry[] {
 	return [...entries].sort((a, b) => a.cue.start - b.cue.start)
@@ -119,26 +117,6 @@ function useCueFiles(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmi
 	}
 }
 
-function useTimeline(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmits) {
-	const length = computed(() => props.duration ?? Math.max(FALLBACK_DURATION, ...props.cues.map(cue => cue.end)))
-	const share = (time: number): string => `${(Math.min(Math.max(time, 0), length.value) / length.value) * 100}%`
-	const activeIndex = computed(() =>
-		props.cues.findIndex(cue => (props.currentTime ?? 0) >= cue.start && (props.currentTime ?? 0) < cue.end),
-	)
-	return {
-		activeIndex,
-		playheadStyle: computed(() => ({ left: share(props.currentTime ?? 0) })),
-		cueStyle: (cue: SubtitleCue) => ({ left: share(cue.start), width: share(Math.max(cue.end - cue.start, 0)) }),
-		cueLabel: (cue: SubtitleCue, index: number): string =>
-			formatMessage(UI_SUBTITLES.CUE, { n: index + 1, start: formatMediaTime(cue.start), end: formatMediaTime(cue.end) }),
-		seekTimeline(event: MouseEvent): void {
-			const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-			if (rect.width > 0) emit('update:currentTime', ((event.clientX - rect.left) / rect.width) * length.value)
-		},
-		goTo: (index: number): void => emit('update:currentTime', props.cues[index].start),
-	}
-}
-
 export function useBaseSubtitleEditor(props: BaseSubtitleEditorProps, emit: BaseSubtitleEditorEmits) {
 	const idPrefix = `base-subtitle-editor-${useId()}`
 	const cueKeys = useCueKeys(() => props.cues)
@@ -152,7 +130,7 @@ export function useBaseSubtitleEditor(props: BaseSubtitleEditorProps, emit: Base
 		...useCueEditing(props, emit, cueKeys),
 		add: useCueAdding(props, emit, { cueKeys, idPrefix }),
 		...useCueFiles(props, emit),
-		...useTimeline(props, emit),
+		...useSubtitleTimeline(props, emit),
 		idPrefix,
 		label: (template: string, index: number): string => formatMessage(template, { n: index + 1 }),
 		exportLabel: (format: SubtitleFormat): string => formatMessage(UI_SUBTITLES.EXPORT, { format }),
