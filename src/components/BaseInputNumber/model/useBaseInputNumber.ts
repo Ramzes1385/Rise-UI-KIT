@@ -108,6 +108,7 @@ export function useBaseInputNumber(props: InputNumberProps, emit: BaseInputNumbe
 	watch(
 		() => props.modelValue,
 		value => {
+			if (!isEditing.value) actions.rememberCommitted()
 			if (!isEditing.value || parseNumberInput(text.draft.value) !== value) text.draft.value = text.format(value)
 		},
 	)
