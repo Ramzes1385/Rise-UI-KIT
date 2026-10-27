@@ -22,3 +22,4 @@ export const Directions = cases.Directions
 export const Keyboard = cases.Keyboard
 export const Theming = cases.Theming
 export const Animations = cases.Animations
+export const GuardedClose = cases.GuardedClose
