@@ -8,7 +8,7 @@
 			:trigger-placeholder="resolvedPlaceholder"
 			:variant="variant"
 			:size-scale="sizeScale"
-			:is-disabled="isDisabled"
+			:is-disabled="isControlDisabled"
 			:error="error"
 			:has-icon="hasIcon"
 			:has-clear="hasClear"
@@ -54,7 +54,7 @@
 	<div
 		v-else
 		ref="rootRef"
-		:class="[ui('root'), variantClass, { 'base-search--disabled': isDisabled, 'base-search--loading': isBusy }, classes.root]"
+		:class="[ui('root'), variantClass, { 'base-search--disabled': isControlDisabled, 'base-search--loading': isBusy }, classes.root]"
 		:style="[sizeScaleStyle, variantStyle, customColorStyle]">
 		<BaseDropdown
 			v-model:is-open="isOpen"
@@ -70,7 +70,7 @@
 				:placeholder="resolvedPlaceholder"
 				:variant="variant"
 				:size-scale="sizeScale"
-				:is-disabled="isDisabled"
+				:is-disabled="isControlDisabled"
 				:error="error"
 				:has-icon="hasIcon"
 				:has-clear="hasClear"
@@ -171,6 +171,7 @@ const {
 	isMotionReduced,
 	motionAttrs,
 	rootRef,
+	isControlDisabled,
 	baseInputRef,
 	overlayRef,
 	resolvedPlaceholder,

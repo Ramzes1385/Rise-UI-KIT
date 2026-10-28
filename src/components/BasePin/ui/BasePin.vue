@@ -4,7 +4,7 @@
 		:class="[
 			ui('root'),
 			{
-				'base-pin--disabled': isDisabled,
+				'base-pin--disabled': isControlDisabled,
 				'base-pin--error': hasError,
 			},
 			variantClass,
@@ -21,7 +21,7 @@
 				maxlength="1"
 				:class="[ui('input'), { 'base-pin__input--filled': cells[i - 1], 'base-pin__input--pop': isPopped(i - 1) }, classes.input]"
 				:value="cells[i - 1]"
-				:disabled="isDisabled"
+				:disabled="isControlDisabled"
 				:aria-label="cellLabel(i)"
 				:aria-invalid="hasError ? 'true' : undefined"
 				:aria-describedby="hasError ? errorId : undefined"
@@ -69,6 +69,7 @@ const {
 	customColorStyle,
 	classes,
 	formField,
+	isControlDisabled,
 	hasError,
 	errorId,
 	inputRefs,

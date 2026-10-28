@@ -13,6 +13,7 @@ import { useFormField } from '@composables/form/useFormField'
 import { usePageThemeStamp } from '@composables/app/usePageTheme'
 import { useCustomClass } from '@composables/base/useCustomClass'
 import { useColorPicker } from '@composables/form/useColorPicker'
+import { useFormDisabled } from '@composables/form/useFormContext'
 import type { UseColorPickerReturn } from '@composables/form/useColorPicker'
 import type { BaseColorPickerEmits, ColorPickerProps } from '../types/BaseColorPicker.types'
 import { formatColor, isCssVarColor, parseColor, resolveCssColor } from '@utils/data/colorUtils'
@@ -113,15 +114,14 @@ export function useBaseColorPicker(props: ColorPickerProps, emit: BaseColorPicke
 		classes,
 		swatchRef,
 		isOpen,
+		isControlDisabled: useFormDisabled(() => props.isDisabled),
 		picker,
 		triggerAttrs: useTriggerAttrs(props, picker),
 		...motion,
 		...useColorPickerArea(picker, motion.isDragging),
 		...fields,
 		...recent,
-		hasSwatches: computed(
-			(): boolean => !props.isPresetsHidden || (props.palettes?.length ?? 0) > 0 || recent.recentColors.value.length > 0,
-		),
+		hasSwatches: computed((): boolean => !props.isPresetsHidden || props.palettes.length > 0 || recent.recentColors.value.length > 0),
 		...useEyeDropper(picker),
 		...useSwatchSelection(props, { picker, emit, isOpen }),
 		...tokenValue,

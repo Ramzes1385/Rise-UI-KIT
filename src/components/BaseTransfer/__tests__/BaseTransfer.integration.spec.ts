@@ -1,9 +1,11 @@
 import '@testing-library/jest-dom/vitest'
+import { BaseForm } from '@components/BaseForm'
 import BaseTransfer from '../ui/BaseTransfer.vue'
 import userEvent from '@testing-library/user-event'
 import type { ListItem } from '@components/BaseList'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { render, screen, within } from '@testing-library/vue'
+import type { BaseTransferExpose } from '../types/BaseTransfer.types'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 
 const ITEMS: ListItem[] = [
 	{ id: 'a', title: 'Анна' },
@@ -24,8 +26,8 @@ function renderTransfer(initial: string[] = [], props: Record<string, unknown> =
 				...props,
 			}),
 	})
-	render(Host)
-	return { value, onChange, user: userEvent.setup() }
+	const { container } = render(Host)
+	return { value, onChange, container, user: userEvent.setup() }
 }
 
 const listbox = (name: string): HTMLElement => screen.getByRole('listbox', { name })
@@ -53,6 +55,16 @@ describe('BaseTransfer integration', () => {
 		expect(value.value).toEqual(['a'])
 		expect(onChange).toHaveBeenCalledWith({ to: 'target', ids: ['a'] })
 		expect(option('Доступно', 'Борис')).toHaveFocus()
+	})
+
+	it('Ctrl + → на самом списке, а не на строке, тоже переносит отмеченное', async () => {
+		const { value, user, container } = renderTransfer()
+		await user.click(option('Доступно', 'Анна'))
+
+		await fireEvent.keyDown(container.querySelector('.base-transfer__list')!, { key: 'ArrowRight', ctrlKey: true })
+		await settle()
+
+		expect(value.value).toEqual(['a'])
 	})
 
 	it('Alt + → тоже переносит; перенос с последнего места — фокус на предыдущую строку', async () => {
@@ -141,5 +153,52 @@ describe('BaseTransfer integration', () => {
 		option('Доступно', 'Анна').focus()
 		await user.keyboard(' {Control>}{ArrowRight}{/Control}')
 		expect(value.value).toEqual([])
+	})
+})
+
+const FORM_LOCKS = [
+	['isDisabled', { isDisabled: true }],
+	['isLoading', { isLoading: true }],
+] as const
+
+function renderInForm(formProps: Record<string, unknown> | null) {
+	const value = ref<string[]>([])
+	const transferRef = ref<BaseTransferExpose | null>(null)
+	const Host = defineComponent({
+		setup: () => () =>
+			h(BaseForm, formProps, () =>
+				h(BaseTransfer, {
+					ref: transferRef,
+					items: ITEMS,
+					ariaLabel: 'Участники',
+					modelValue: value.value,
+					'onUpdate:modelValue': (next: string[]) => (value.value = next),
+				}),
+			),
+	})
+	const utils = render(Host)
+	return { ...utils, value, transferRef }
+}
+
+describe('BaseTransfer в BaseForm', () => {
+	it.each(FORM_LOCKS)('форма с %s отключает списки и не даёт перенести элементы', async (_, formProps) => {
+		const { container, value, transferRef } = renderInForm(formProps)
+
+		transferRef.value?.transfer('target', ['a'])
+		await nextTick()
+
+		expect(container.querySelector('.base-transfer')).toHaveClass('base-transfer--disabled')
+		for (const option of screen.getAllByRole('option')) expect(option).toHaveAttribute('aria-disabled', 'true')
+		expect(value.value).toEqual([])
+	})
+
+	it('в открытой форме перенос работает', async () => {
+		const { container, value, transferRef } = renderInForm(null)
+
+		transferRef.value?.transfer('target', ['a'])
+		await nextTick()
+
+		expect(container.querySelector('.base-transfer')).not.toHaveClass('base-transfer--disabled')
+		expect(value.value).toEqual(['a'])
 	})
 })

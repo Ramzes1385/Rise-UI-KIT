@@ -6,6 +6,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { useMotion } from '@composables/app/useMotion'
 import { toHTMLInputElement } from '@utils/dom/domUtils'
 import { useFormField } from '@composables/form/useFormField'
+import { useFormDisabled } from '@composables/form/useFormContext'
 import type { BasePinEmits, PinProps } from '../types/BasePin.types'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
 
@@ -102,6 +103,7 @@ export function useBasePin(props: PinProps, emit: BasePinEmits) {
 		...standard,
 		ui: useUi(props, 'base-pin'),
 		formField,
+		isControlDisabled: useFormDisabled(() => props.isDisabled),
 		hasError: computed(() => Boolean(formField.error)),
 		errorId,
 		inputRefs,

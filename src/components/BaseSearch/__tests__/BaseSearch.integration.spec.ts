@@ -1,8 +1,10 @@
 import '@testing-library/jest-dom/vitest'
+import { h } from 'vue'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { UI_TEXT } from '@/locales/messages'
 import BaseSearch from '../ui/BaseSearch.vue'
+import { BaseForm } from '@components/BaseForm'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 
@@ -240,5 +242,36 @@ describe('BaseSearch integration', () => {
 			await user.click(screen.getByRole('button', { name: 'Закрыть' }))
 			await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 		})
+	})
+})
+
+const FORM_LOCKS = [
+	['isDisabled', { isDisabled: true }],
+	['isLoading', { isLoading: true }],
+] as const
+
+describe('BaseSearch в BaseForm', () => {
+	it.each(FORM_LOCKS)('форма с %s отключает поле и ставит модификатор disabled', (_, formProps) => {
+		const { container } = render({ render: () => h(BaseForm, formProps, () => h(BaseSearch, { placeholder: 'Найти' })) })
+
+		expect(container.querySelector('.base-search')).toHaveClass('base-search--disabled')
+		expect(screen.getByRole('combobox')).toHaveAttribute('disabled')
+	})
+
+	it.each(FORM_LOCKS)('форма с %s: щелчок по полю режима modal не открывает окно поиска', async (_, formProps) => {
+		const { container } = render({
+			render: () => h(BaseForm, formProps, () => h(BaseSearch, { mode: 'modal', placeholder: 'Найти' })),
+		})
+
+		await fireEvent.click(screen.getByRole('textbox', { name: 'Найти' }))
+
+		expect(container.querySelector('.base-search')).toHaveClass('base-search--disabled')
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+	})
+
+	it('в открытой форме поле доступно', () => {
+		render({ render: () => h(BaseForm, null, () => h(BaseSearch, { placeholder: 'Найти' })) })
+
+		expect(screen.getByRole('combobox')).not.toHaveAttribute('disabled')
 	})
 })

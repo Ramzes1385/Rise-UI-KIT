@@ -82,7 +82,7 @@ function useAutosize(props: TextareaProps, textareaRef: Ref<HTMLTextAreaElement 
 		() => props.isAutosize,
 		isAutosize => {
 			if (isAutosize) nextTick(adjustHeight)
-			else if (textareaRef.value) textareaRef.value.style.height = ''
+			else textareaRef.value?.style.removeProperty('height')
 		},
 	)
 	onMounted(() => {

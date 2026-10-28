@@ -44,7 +44,8 @@ export function useBaseTransfer<T extends ListItem>(props: TransferProps<T>, emi
 		setQuery: state.search.setQuery,
 		setChecked: checks.setChecked,
 		toggleAll: checks.toggleAll,
-		canMove: (to: TransferSide): boolean => !props.isDisabled && state.checkedShown(to === 'target' ? 'source' : 'target').length > 0,
+		canMove: (to: TransferSide): boolean =>
+			!move.isControlDisabled.value && state.checkedShown(to === 'target' ? 'source' : 'target').length > 0,
 		reorder(items: T[]): void {
 			const known = new Set(props.items.map(item => item.id))
 			emit('update:modelValue', [...items.map(item => item.id), ...props.modelValue.filter(id => !known.has(id))])
@@ -53,6 +54,7 @@ export function useBaseTransfer<T extends ListItem>(props: TransferProps<T>, emi
 			formatMessage(UI_TRANSFER.COUNT, { checked: panel.checkedShownCount, total: panel.shownCount }),
 		formatSearchLabel: (panel: TransferPanel<T>): string => formatMessage(UI_TRANSFER.SEARCH_IN, { list: panel.title }),
 		formatMoveLabel: (to: TransferSide): string => formatMessage(UI_TRANSFER.MOVE_TO, { list: titleOf(props, to) }),
+		isControlDisabled: move.isControlDisabled,
 		announcement: move.announcement,
 		setListRef: move.setListRef,
 		handleMoveClick: move.handleMoveClick,

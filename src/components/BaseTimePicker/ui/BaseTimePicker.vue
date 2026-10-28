@@ -11,7 +11,7 @@
 		:label="label"
 		:placeholder="placeholder ?? UI_TEXT.TIME_PLACEHOLDER"
 		:error="error"
-		:is-disabled="isDisabled"
+		:is-disabled="isControlDisabled"
 		:is-readonly="isReadonly"
 		:is-required="isRequired"
 		:aria-label="ariaLabel"
@@ -49,7 +49,8 @@ const props = withDefaults(
 
 const emit = defineEmits<BaseTimePickerEmits>()
 
-const { ui, autocompleteUi, classes, autocompleteRef, options, filterTime, normalizeTime, toTime, exposed } = useBaseTimePicker(props)
+const { ui, autocompleteUi, classes, autocompleteRef, isControlDisabled, options, filterTime, normalizeTime, toTime, exposed } =
+	useBaseTimePicker(props)
 
 defineExpose(exposed)
 </script>

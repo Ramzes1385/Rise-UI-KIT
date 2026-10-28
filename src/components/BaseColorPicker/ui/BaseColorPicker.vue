@@ -21,7 +21,7 @@
 					classes.swatch,
 				]"
 				:style="swatchStyle"
-				:disabled="isDisabled"
+				:disabled="isControlDisabled"
 				:aria-expanded="isOpen ? 'true' : 'false'">
 				<slot name="trigger" />
 			</button>
@@ -217,6 +217,7 @@ const {
 	ui,
 	classes,
 	swatchRef,
+	isControlDisabled,
 	isOpen,
 	picker,
 	triggerAttrs,

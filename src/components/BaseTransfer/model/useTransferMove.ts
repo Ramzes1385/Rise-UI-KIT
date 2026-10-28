@@ -3,6 +3,7 @@ import { formatMessage } from '@/locales/state'
 import { UI_TRANSFER } from '@/locales/messages'
 import { otherSide, titleOf } from './transferSides'
 import { resolveArrowKey } from '@utils/dom/directionUtils'
+import { useFormDisabled } from '@composables/form/useFormContext'
 import type { BaseListExpose, ListItem } from '@components/BaseList'
 import type { BaseTransferEmits, TransferPanelsState, TransferProps, TransferSide } from '../types/BaseTransfer.types'
 
@@ -34,13 +35,14 @@ function useTransferFocus<T extends ListItem>(state: TransferPanelsState<T>, lis
 
 export function useTransferMove<T extends ListItem>(props: TransferProps<T>, emit: BaseTransferEmits, state: TransferPanelsState<T>) {
 	const lists: Record<TransferSide, BaseListExpose | null> = { source: null, target: null }
+	const isControlDisabled = useFormDisabled(() => props.isDisabled)
 	const { announcement, announce } = useTransferAnnounce()
 	const focusAfter = useTransferFocus(state, lists)
 	const transfer = (to: TransferSide, ids?: string[]): string[] => {
 		const from = otherSide(to)
 		const wanted = new Set(ids ?? state.checkedShown(from).map(item => item.id))
 		const moved = state.sideItems.value[from].filter(item => wanted.has(item.id) && !item.isDisabled).map(item => item.id)
-		if (props.isDisabled || !moved.length) return []
+		if (isControlDisabled.value || !moved.length) return []
 		const value = to === 'target' ? [...props.modelValue, ...moved] : props.modelValue.filter(id => !moved.includes(id))
 		state.checked.value[from] = state.checked.value[from].filter(id => !moved.includes(id))
 		emit('update:modelValue', value)
@@ -49,6 +51,7 @@ export function useTransferMove<T extends ListItem>(props: TransferProps<T>, emi
 		return moved
 	}
 	return {
+		isControlDisabled,
 		announcement,
 		transfer,
 		setListRef(side: TransferSide, list: unknown): void {

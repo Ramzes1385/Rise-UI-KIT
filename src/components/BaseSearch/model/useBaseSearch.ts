@@ -8,6 +8,7 @@ import type BaseSearchInput from '../ui/BaseSearchInput.vue'
 import { useFormField } from '@composables/form/useFormField'
 import type BaseSearchOverlay from '../ui/BaseSearchOverlay.vue'
 import { useSearchState } from '@composables/form/useSearchState'
+import { useFormDisabled } from '@composables/form/useFormContext'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
 import { useRemoteSuggestions } from '@composables/form/useRemoteSuggestions'
 import type { BaseSearchEmits, SearchProps, SearchResult } from '../types/BaseSearch.types'
@@ -164,6 +165,7 @@ export function useBaseSearch(props: SearchProps, emit: BaseSearchEmits) {
 		dropdownClass: computed(() => ({ root: standard.classes.value.dropdown, panel: ui('panel') })),
 		...useSearchMotion(rootRef),
 		rootRef,
+		isControlDisabled: useFormDisabled(() => props.isDisabled),
 		baseInputRef: inputs.baseInputRef,
 		overlayRef: inputs.overlayRef,
 		resolvedPlaceholder,

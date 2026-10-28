@@ -1,7 +1,9 @@
 import '@testing-library/jest-dom/vitest'
+import { h } from 'vue'
 import BasePin from '../ui/BasePin.vue'
 import { defineComponent, ref } from 'vue'
 import { render } from '@testing-library/vue'
+import { BaseForm } from '@components/BaseForm'
 import userEvent from '@testing-library/user-event'
 
 describe('BasePin integration', () => {
@@ -322,5 +324,26 @@ describe('BasePin integration', () => {
 			const events = emitted()['update:modelValue'] as string[][]
 			expect(events.at(-1)?.[0]).toBe('1 34')
 		})
+	})
+})
+
+const FORM_LOCKS = [
+	['isDisabled', { isDisabled: true }],
+	['isLoading', { isLoading: true }],
+] as const
+
+describe('BasePin в BaseForm', () => {
+	it.each(FORM_LOCKS)('форма с %s отключает ячейки и ставит модификатор disabled', (_, formProps) => {
+		const { container } = render({ render: () => h(BaseForm, formProps, () => h(BasePin, { modelValue: '12' })) })
+
+		expect(container.querySelector('.base-pin')).toHaveClass('base-pin--disabled')
+		for (const input of container.querySelectorAll('input')) expect(input).toHaveAttribute('disabled')
+	})
+
+	it('в открытой форме ячейки доступны', () => {
+		const { container } = render({ render: () => h(BaseForm, null, () => h(BasePin, { modelValue: '' })) })
+
+		expect(container.querySelector('.base-pin')).not.toHaveClass('base-pin--disabled')
+		for (const input of container.querySelectorAll('input')) expect(input).not.toHaveAttribute('disabled')
 	})
 })

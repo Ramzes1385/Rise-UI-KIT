@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest'
+import { h } from 'vue'
 import { defineComponent, ref } from 'vue'
+import { BaseForm } from '@components/BaseForm'
 import { UI_COLOR_PICKER } from '@/locales/messages'
 import BaseColorPicker from '../ui/BaseColorPicker.vue'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -52,5 +54,24 @@ describe('BaseColorPicker — integration', () => {
 		await fireEvent.click(getByTestId('external'))
 		const swatch = container.querySelector<HTMLElement>('.base-color-picker__swatch')
 		expect(swatch?.style.backgroundColor).toBe('rgb(0, 0, 255)')
+	})
+})
+
+const FORM_LOCKS = [
+	['isDisabled', { isDisabled: true }],
+	['isLoading', { isLoading: true }],
+] as const
+
+describe('BaseColorPicker в BaseForm', () => {
+	it.each(FORM_LOCKS)('форма с %s отключает кнопку-образец', (_, formProps) => {
+		render({ render: () => h(BaseForm, formProps, () => h(BaseColorPicker, { modelValue: '#ff0000', ariaLabel: 'Фон' })) })
+
+		expect(screen.getByRole('button', { name: /Фон/ })).toHaveAttribute('disabled')
+	})
+
+	it('в открытой форме кнопка-образец доступна', () => {
+		render({ render: () => h(BaseForm, null, () => h(BaseColorPicker, { modelValue: '#ff0000', ariaLabel: 'Фон' })) })
+
+		expect(screen.getByRole('button', { name: /Фон/ })).not.toHaveAttribute('disabled')
 	})
 })

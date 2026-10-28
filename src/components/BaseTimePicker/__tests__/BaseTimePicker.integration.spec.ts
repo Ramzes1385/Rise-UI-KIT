@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest'
+import { h } from 'vue'
 import { ref } from 'vue'
+import { BaseForm } from '@components/BaseForm'
 import userEvent from '@testing-library/user-event'
 import BaseTimePicker from '../ui/BaseTimePicker.vue'
 import { render, screen } from '@testing-library/vue'
@@ -91,5 +93,38 @@ describe('BaseTimePicker integration', () => {
 		pickerRef.value!.blur()
 		expect(pickerRef.value!.validate()).toBe(true)
 		pickerRef.value!.reset()
+	})
+
+	it('validate после размонтирования считает поле верным', () => {
+		const pickerRef = ref<InstanceType<typeof BaseTimePicker> | null>(null)
+		const { unmount } = render({
+			components: { BaseTimePicker },
+			setup: () => ({ pickerRef }),
+			template: '<BaseTimePicker ref="pickerRef" aria-label="Время" />',
+		})
+		const picker = pickerRef.value!
+
+		unmount()
+
+		expect(picker.validate()).toBe(true)
+	})
+})
+
+const FORM_LOCKS = [
+	['isDisabled', { isDisabled: true }],
+	['isLoading', { isLoading: true }],
+] as const
+
+describe('BaseTimePicker в BaseForm', () => {
+	it.each(FORM_LOCKS)('форма с %s отключает поле времени', (_, formProps) => {
+		render({ render: () => h(BaseForm, formProps, () => h(BaseTimePicker, { ariaLabel: 'Время' })) })
+
+		expect(screen.getByRole('combobox', { name: 'Время' })).toHaveAttribute('disabled')
+	})
+
+	it('в открытой форме поле времени доступно', () => {
+		render({ render: () => h(BaseForm, null, () => h(BaseTimePicker, { ariaLabel: 'Время' })) })
+
+		expect(screen.getByRole('combobox', { name: 'Время' })).not.toHaveAttribute('disabled')
 	})
 })

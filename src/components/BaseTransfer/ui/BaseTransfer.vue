@@ -1,7 +1,12 @@
 <template>
 	<div
 		ref="rootRef"
-		:class="[ui('root'), variantClass, classes.root, { 'base-transfer--error': Boolean(error), 'base-transfer--disabled': isDisabled }]"
+		:class="[
+			ui('root'),
+			variantClass,
+			classes.root,
+			{ 'base-transfer--error': Boolean(error), 'base-transfer--disabled': isControlDisabled },
+		]"
 		:style="[sizeScaleStyle, variantStyle, customColorStyle]"
 		role="group"
 		:aria-labelledby="label ? ids.label : undefined"
@@ -24,7 +29,7 @@
 						:model-value="panel.query"
 						:placeholder="UI_TRANSFER.SEARCH"
 						:aria-label="formatSearchLabel(panel)"
-						:is-disabled="isDisabled"
+						:is-disabled="isControlDisabled"
 						:size-scale="sizeScale"
 						@update:model-value="setQuery(panel.side, $event)">
 						<template #prefix>
@@ -36,7 +41,7 @@
 						:model-value="panel.isAllChecked"
 						:is-indeterminate="panel.isSomeChecked"
 						:label="UI_TRANSFER.SELECT_ALL"
-						:is-disabled="isDisabled || !panel.shownCount"
+						:is-disabled="isControlDisabled || !panel.shownCount"
 						:size-scale="sizeScale"
 						@update:model-value="toggleAll(panel.side)" />
 					<div :class="[ui('list'), classes.list]" @keydown="handleListKeydown($event, panel.side)">
@@ -49,7 +54,7 @@
 							:aria-label="panel.title"
 							:filter="filterOf(panel.side)"
 							:is-sortable="isSortable && panel.side === 'target'"
-							:is-disabled="isDisabled"
+							:is-disabled="isControlDisabled"
 							:is-virtual="isVirtual"
 							:height="height"
 							:empty-text="panel.emptyText"
@@ -72,7 +77,7 @@
 						:class="ui('move')"
 						variant="outline"
 						:is-disabled="!canMove('target')"
-						:is-focusable-when-disabled="!isDisabled"
+						:is-focusable-when-disabled="!isControlDisabled"
 						:aria-label="formatMoveLabel('target')"
 						:size-scale="sizeScale"
 						@click="handleMoveClick('target')">
@@ -82,7 +87,7 @@
 						:class="ui('move')"
 						variant="outline"
 						:is-disabled="!canMove('source')"
-						:is-focusable-when-disabled="!isDisabled"
+						:is-focusable-when-disabled="!isControlDisabled"
 						:aria-label="formatMoveLabel('source')"
 						:size-scale="sizeScale"
 						@click="handleMoveClick('source')">
@@ -142,6 +147,7 @@ const {
 	setChecked,
 	toggleAll,
 	canMove,
+	isControlDisabled,
 	reorder,
 	announcement,
 	setListRef,

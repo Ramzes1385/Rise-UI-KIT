@@ -131,7 +131,12 @@ export interface BaseColorPickerSlots {
 }
 
 export type ColorPickerProps = BaseColorPickerProps &
-	Required<Pick<BaseColorPickerProps, 'format' | 'formats' | 'hasAlpha' | 'maxRecentColors' | 'isRecentHidden' | 'isEyeDropperHidden'>>
+	Required<
+		Pick<
+			BaseColorPickerProps,
+			'format' | 'formats' | 'hasAlpha' | 'maxRecentColors' | 'isRecentHidden' | 'isEyeDropperHidden' | 'palettes'
+		>
+	>
 
 /** Канал цвета в полях панели: RGB, HSL или прозрачность */
 export type ColorChannelKey = 'r' | 'g' | 'b' | 'h' | 's' | 'l' | 'a'

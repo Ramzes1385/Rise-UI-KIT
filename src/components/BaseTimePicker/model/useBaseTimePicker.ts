@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { useUi } from '@composables/base/useUi'
 import { TIME_PICKER_PARTS } from '../types/BaseTimePicker.types'
 import { useCustomClass } from '@composables/base/useCustomClass'
+import { useFormDisabled } from '@composables/form/useFormContext'
 import type { TimePickerProps } from '../types/BaseTimePicker.types'
 import type { AutocompleteOption, BaseAutocomplete } from '@components/BaseAutocomplete'
 import { buildTimeOptions, parseTimeInput, timePrefixes, timeToMinutes } from '@utils/data/timeUtils'
@@ -33,6 +34,7 @@ export function useBaseTimePicker(props: TimePickerProps) {
 		...useWrapperUi(props),
 		...useCustomClass({ getClass: () => props.customClass, elementKeys: ['root', 'field', 'panel', 'option'] }),
 		autocompleteRef,
+		isControlDisabled: useFormDisabled(() => props.isDisabled),
 		options: computed((): AutocompleteOption[] =>
 			buildTimeOptions(props.step, props.minTime, props.maxTime).map(time => ({ value: time, label: time })),
 		),
