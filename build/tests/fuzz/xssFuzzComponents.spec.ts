@@ -15,7 +15,7 @@ import BaseCommentThread from '@components/BaseCommentThread/ui/BaseCommentThrea
 import { tokenizeCode } from '@utils/data/codeHighlightUtils'
 import { createRng } from './rng'
 import type { Rng } from './rng'
-import { formatFindings, readFuzzConfig, reportSummary, runTarget, trapFuzzConsole } from './fuzzRunner'
+import { formatFindings, readFuzzConfig, reportSummary, runTarget, spyOnAlert, trapFuzzConsole } from './fuzzRunner'
 import type { TargetResult } from './fuzzRunner'
 import { generateHtml, generateJson, generateMarkdown, generateText, generateUrl, mutate } from './xssGenerators'
 import { componentViolations, sanitizedHtmlViolations } from './xssInvariants'
@@ -266,10 +266,13 @@ async function editorViolations(host: EditorHost, input: EditorInput): Promise<s
 	checkContent('uploadMedia')
 	checkEmitted('после вставок')
 	content.innerHTML = withoutFrames(input.typed)
-	baseline = executed
 	content.dispatchEvent(new Event('input', { bubbles: true }))
 	await nextTick()
 	checkEmitted('ввод')
+	// «Набранный» HTML вставляет в область сам тест, мимо очистки редактора: его обработчики (`<details open ontoggle>`)
+	// jsdom вызывает отложенной задачей, это не исполнение из вывода компонента — ждём их и не считаем
+	await settle()
+	baseline = executed
 	findToggle(host)?.click()
 	await settle()
 	const area = findCode(host)
@@ -281,6 +284,7 @@ async function editorViolations(host: EditorHost, input: EditorInput): Promise<s
 		findToggle(host)?.click()
 		await settle()
 		const visual = findContent(host)
+		if (executed !== baseline) found.push('выход из режима кода: исполнен скрипт из данных (вызван alert)')
 		if (visual)
 			for (const item of [...sanitizedHtmlViolations(visual.innerHTML), ...componentViolations(visual)])
 				found.push(`выход из режима кода: ${item}`)
@@ -297,7 +301,7 @@ describe('фаззинг XSS: компоненты', () => {
 			Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true, writable: true })
 		vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:own')
 		executed = 0
-		vi.spyOn(window, 'alert').mockImplementation(() => {
+		spyOnAlert(() => {
 			executed += 1
 		})
 	})

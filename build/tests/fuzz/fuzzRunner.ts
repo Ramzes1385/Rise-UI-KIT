@@ -202,3 +202,13 @@ export function trapFuzzConsole(): () => void {
 		expect(unexpected, 'фаззинг: неожиданные сообщения в консоли').toEqual([])
 	}
 }
+
+/**
+ * Шпион `alert` для счёта исполненных скриптов. Встроенные обработчики (`ontoggle`, `onerror`…) jsdom исполняет в своём
+ * окне `jsdom.window`, а не в глобальном `window` теста: шпион только на `window` их не видит, и jsdom печатает
+ * «Not implemented: Window's alert()» (RISEU-75). Шпион ставится на оба окна.
+ */
+export function spyOnAlert(onCall: () => void): void {
+	const jsdomWindow = (globalThis as { jsdom?: { window: Window } }).jsdom?.window
+	for (const target of new Set([window, jsdomWindow ?? window])) vi.spyOn(target, 'alert').mockImplementation(onCall)
+}
