@@ -254,6 +254,7 @@ export const Builder: StoryObj<typeof meta> = {
 
 		await waitFor(() => expect(getComputedStyle(save).backgroundColor).toBe(resolveColor(THEME_PRESETS.playful.primary)))
 		const lightText = getComputedStyle(light).getPropertyValue('--rise-on-primary').trim()
+		await Promise.all(save.getAnimations().map(animation => animation.finished))
 		await expect(getComputedStyle(save).color).toBe(resolveColor(lightText))
 	},
 }
