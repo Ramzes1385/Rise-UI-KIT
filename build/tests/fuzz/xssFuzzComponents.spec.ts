@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type { Component } from 'vue'
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
-import { render } from '@testing-library/vue'
+import { cleanup, render } from '@testing-library/vue'
 import BaseCode from '@components/BaseCode/ui/BaseCode.vue'
 import BaseChat from '@components/BaseChat/ui/BaseChat.vue'
 import BaseEditor from '@components/BaseEditor/ui/BaseEditor.vue'
@@ -39,14 +39,23 @@ function expectNoFindings(result: TargetResult): void {
 	expect(result.findings, formatFindings([result])).toEqual([])
 }
 
+/**
+ * Размонтирует всё, что смонтировал `render`. Именно `cleanup()`, а не `unmount()` из результата `render`: testing-library
+ * держит каждую обёртку в своём наборе до `cleanup()` (обычно в afterEach), а цель фаззинга — один тест на тысячи
+ * монтирований, и все размонтированные деревья оставались в памяти: при `--iterations=50000` воркер падал по памяти
+ */
+function unmountAll(): void {
+	cleanup()
+	document.body.innerHTML = ''
+}
+
 /** Монтирует компонент, проверяет весь документ (с телепортами) и размонтирует */
 function renderViolations(component: Component, props: Record<string, unknown>, options: ComponentCheckOptions = {}): string[] {
 	const before = executed
-	const { unmount } = render(component, { props, global: { stubs } })
+	render(component, { props, global: { stubs } })
 	const found = componentViolations(document.body, options)
 	if (executed !== before) found.push('исполнен скрипт из данных (вызван alert)')
-	unmount()
-	document.body.innerHTML = ''
+	unmountAll()
 	return found
 }
 
@@ -129,7 +138,7 @@ function generateComments(rng: Rng): CommentInput {
 }
 
 function commentViolations(input: CommentInput): string[] {
-	const { unmount } = render(BaseCommentThread, {
+	render(BaseCommentThread, {
 		props: { ...input, seo: true, now: new Date('2026-10-18T00:00:00Z'), currentUser: { name: input.label } } as never,
 		global: { stubs },
 	})
@@ -142,8 +151,7 @@ function commentViolations(input: CommentInput): string[] {
 			found.push('JSON-LD в DOM не разбирается')
 		}
 	}
-	unmount()
-	document.body.innerHTML = ''
+	unmountAll()
 	return found.filter(item => item !== 'элемент <script>')
 }
 
@@ -201,14 +209,19 @@ function listEmitted(wrapper: ReturnType<typeof mount>): string[] {
 interface EditorHost {
 	wrapper: ReturnType<typeof mount>
 	uploaded: { src: string; alt: string }
+	/** Ошибки из обработчиков редактора за текущий вход (errorHandler приложения) */
+	errors: unknown[]
 }
 
 /** Редактор монтируется один раз на цель: сборка панели инструментов в jsdom занимает около секунды, а проверяются данные, не монтирование */
 function mountEditorHost(): EditorHost {
-	const host: EditorHost = { uploaded: { src: '', alt: '' }, wrapper: null as unknown as ReturnType<typeof mount> }
+	const host: EditorHost = { uploaded: { src: '', alt: '' }, errors: [], wrapper: null as unknown as ReturnType<typeof mount> }
 	host.wrapper = mount(BaseEditor, {
 		props: { modelValue: '', uploadMedia: () => Promise.resolve({ ...host.uploaded }) },
-		global: { stubs },
+		// Исключение из обработчика вставки или ввода без errorHandler Vue печатает предупреждением и бросает мимо проверки.
+		// Здесь оно копится и бросается из проверки входа: прогон делит его так же, как исключение самой проверки, —
+		// ошибка среды jsdom (css-tree на кривом `style`, BaseEditor:554 при 50000 итераций) — пропуск, остальное — нарушение
+		global: { stubs, config: { errorHandler: error => void host.errors.push(error) } },
 		attachTo: document.body,
 	})
 	return host
@@ -232,8 +245,16 @@ async function resetEditor(host: EditorHost): Promise<void> {
 }
 
 async function editorViolations(host: EditorHost, input: EditorInput): Promise<string[]> {
+	const found = await editorStageViolations(host, input)
+	const [error] = host.errors.splice(0)
+	if (error) throw error
+	return found
+}
+
+async function editorStageViolations(host: EditorHost, input: EditorInput): Promise<string[]> {
 	const found: string[] = []
 	await resetEditor(host)
+	host.errors.length = 0
 	host.uploaded = input.upload
 	await host.wrapper.setProps({ modelValue: input.initial })
 	await nextTick()
