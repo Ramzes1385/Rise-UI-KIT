@@ -86,11 +86,17 @@ const EXPECTED_ASYMMETRY = [
 	},
 	{
 		selector: '.base-dropdown__panel',
+		story: /^overlay-basecontextmenu--/,
+		reason: 'BaseContextMenu: меню открывается в точке указателя (координаты окна)',
+	},
+	{
+		selector: '.base-dropdown__panel',
 		story: /^media-baseimagemap(3d)?--/,
 		reason: 'BaseImageMap: карточка метки открывается у точки изображения (физические координаты)',
 	},
 	{
-		selector: '.base-dropdown__panel--side-left, .base-dropdown__panel--side-right',
+		selector:
+			'.base-dropdown__panel--side-left, .base-dropdown__panel--side-right, .base-tooltip-popup--left, .base-tooltip-popup--right',
 		reason: 'Панель со стороной left или right: position — физическая сторона (start и end — логические)',
 	},
 	{
@@ -431,6 +437,17 @@ function loadSnapshot(folder, dir, id) {
 
 const E = { path: 0, tag: 1, cls: 2, x: 3, w: 4, align: 5, float: 6, dir: 7, tx: 8, tw: 9, flags: 10 }
 
+/**
+ * Размеры несравнимы: у родителя разная ширина (другое содержимое или состояние) либо поддерево в одном направлении
+ * в другом масштабе — ширина элемента и родителя изменилась в одной пропорции
+ */
+function sizeReason(left, right, parentLtr, parentRtl) {
+	if (Math.abs(parentLtr.w - parentRtl.w) > TOLERANCE_PX * 4) return 'parent-width'
+	if (!left[E.w] || !parentLtr.w) return ''
+	const ratio = right[E.w] / left[E.w]
+	return Math.abs(ratio - 1) > 0.003 && Math.abs(ratio - parentRtl.w / parentLtr.w) < 0.002 ? 'scale' : ''
+}
+
 /** Почему элемент не сравнивается: ожидаемая асимметрия (`x<номер>`) или ложное срабатывание модели сравнения */
 function skipReason(left, right) {
 	const flags = `${left[E.flags] ?? ''}${right[E.flags] ?? ''}`
@@ -474,7 +491,7 @@ function compareMirror(ltr, rtl) {
 		const parentLtr = isFixed ? { x: 0, w: ltr.vw, dir: 'ltr' } : findParent(byPathLtr, ltr, path)
 		const parentRtl = isFixed ? { x: 0, w: rtl.vw, dir: 'rtl' } : findParent(byPathRtl, rtl, path)
 		if (parentRtl.dir !== 'rtl' || parentLtr.dir === 'rtl') continue
-		const reason = skipReason(left, right) || (Math.abs(parentLtr.w - parentRtl.w) > TOLERANCE_PX * 4 ? 'parent-width' : '')
+		const reason = skipReason(left, right) || sizeReason(left, right, parentLtr, parentRtl)
 		if (reason) {
 			skipped[reason] = (skipped[reason] ?? 0) + 1
 			continue
@@ -562,6 +579,7 @@ const SKIP_TEXT = {
 	animated: 'идёт анимация: рамка меняется от кадра к кадру',
 	'zero-width': 'ширина до 1 px (visually-hidden) или нет области содержимого у элемента или родителя',
 	hover: 'элемент под указателем: указатель стоит в физических координатах окна',
+	scale: 'поддерево в LTR и RTL в разном масштабе: ширина элемента и родителя изменилась в одной пропорции',
 	'parent-width': 'у родителя в LTR и RTL разная ширина (другое содержимое или состояние): отступы несравнимы, как и у самого родителя',
 }
 
