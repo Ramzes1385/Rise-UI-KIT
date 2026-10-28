@@ -1,11 +1,12 @@
 import { expect, waitFor } from 'storybook/test'
 import type meta from '../../BaseFlowMap3D.stories'
+import { CHECKOUT_FLOW } from '../../demo/checkout'
 import type { StoryObj } from '@storybook/vue3-vite'
 import BaseFlowMap3D from '../../../ui/BaseFlowMap3D.vue'
 import { flowLive, flowScene, waitForCanvas } from '../../shared'
 import { storySource, tabTo, useStorySetup } from '@/stories/helpers'
 
-const MODELS = { data: 'data', mode: 'mode' } as const
+const STATE = { data: CHECKOUT_FLOW, mode: 'view' }
 
 const template = `
 	<BaseFlowMap3D v-bind="args" v-model:data="data" v-model:mode="mode" />
@@ -27,7 +28,8 @@ export const Edit3D: StoryObj<typeof meta> = {
 				template,
 				imports: [],
 				importsFrom: { '@ramzes1385/rise-ui-kit/flow3d': ['BaseFlowMap3D'] },
-				models: MODELS,
+				state: STATE,
+				omit: ['data', 'mode'],
 				types: { data: 'FlowMapData', mode: "'view' | 'edit'" },
 			}),
 		},
@@ -35,7 +37,7 @@ export const Edit3D: StoryObj<typeof meta> = {
 	args: { modes: ['view', 'edit'], mode: 'view', height: '680px' },
 	render: args => ({
 		components: { BaseFlowMap3D },
-		setup: useStorySetup(args, { models: MODELS }),
+		setup: useStorySetup(args, { state: STATE }),
 		template,
 	}),
 	play: async ({ canvas, canvasElement, userEvent, args }) => {
