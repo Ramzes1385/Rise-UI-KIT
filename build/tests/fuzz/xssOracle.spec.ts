@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { escapeHtml, sanitizeHtml } from '@utils/dom/htmlUtils'
-import { runTarget } from './fuzzRunner'
+import { runTarget, spyOnAlert } from './fuzzRunner'
 import { createRng, seedFor } from './rng'
 import { generateHtml, generateMarkdown, generateText, generateUrl } from './xssGenerators'
 import { componentViolations, isDataImageUrl, reparsedHtml, sanitizedHtmlViolations, schemeOf } from './xssInvariants'
@@ -15,10 +15,23 @@ function toBody(html: string): HTMLElement {
 }
 
 describe('фаззинг XSS: проверка самих проверок', () => {
-	// Опасная разметка намеренно разбирается в DOM jsdom; если среда исполнит из неё alert (так было в прогоне на Windows),
-	// без шпиона jsdom печатает «Not implemented: Window's alert()». Проверки здесь — о разборе, не об исполнении
+	// Опасная разметка намеренно разбирается в DOM jsdom, и её встроенные обработчики (`<details open ontoggle>`) jsdom
+	// исполняет в своём окне `jsdom.window`, а не в `window` теста: шпион только на `window` их не видит, и jsdom печатает
+	// «Not implemented: Window's alert()» (RISEU-75). Проверки здесь — о разборе, вызовы считаются шпионом на обоих окнах
+	let alerts = 0
 	beforeEach(() => {
-		vi.spyOn(window, 'alert').mockImplementation(() => undefined)
+		alerts = 0
+		spyOnAlert(() => {
+			alerts += 1
+		})
+	})
+
+	it('шпион alert видит встроенные обработчики, которые jsdom исполняет в своём окне', async () => {
+		const holder = document.createElement('div')
+		document.body.append(holder)
+		holder.innerHTML = '<details open ontoggle=alert(1)>x</details>'
+		await vi.waitFor(() => expect(alerts).toBe(1))
+		holder.remove()
 	})
 
 	it('генератор детерминирован: то же зерно — тот же вход, другой номер — другой', () => {
