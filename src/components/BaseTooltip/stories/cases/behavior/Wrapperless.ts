@@ -8,7 +8,7 @@ import { docsFrame, storySource, useStorySetup } from '@/stories/helpers'
 const template = `
 	<div style="position: relative; width: 240px; height: 96px; border: 1px dashed var(--rise-border)">
 		<BaseTooltip v-bind="args" is-wrapperless>
-			<BaseButton variant="outline" style="position: absolute; top: 24px; left: 56px">Сохранить копию</BaseButton>
+			<BaseButton variant="outline" style="position: absolute; top: 24px; inset-inline-start: 56px">Сохранить копию</BaseButton>
 		</BaseTooltip>
 	</div>
 `

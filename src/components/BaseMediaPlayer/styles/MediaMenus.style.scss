@@ -136,7 +136,8 @@
 		gap: sz(8px);
 		box-sizing: border-box;
 		width: 100%;
-		padding: sz(7px) sz(12px) sz(7px) sz(8px);
+		padding-block: sz(7px);
+		padding-inline: sz(8px) sz(12px);
 		color: var(--media-text);
 		font-size: sz(var(--rise-font-size-sm));
 		line-height: sz(20px);

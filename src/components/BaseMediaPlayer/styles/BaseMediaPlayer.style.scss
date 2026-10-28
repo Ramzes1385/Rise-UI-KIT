@@ -166,7 +166,8 @@
 		box-sizing: border-box;
 		width: max-content;
 		max-width: calc(100% - #{sz(24px)});
-		padding: sz(6px) sz(6px) sz(6px) sz(14px);
+		padding-block: sz(6px);
+		padding-inline: sz(14px) sz(6px);
 		border-radius: sz(var(--rise-radius-lg));
 		background-color: var(--media-panel);
 		box-shadow: 0 10px 30px color-mix(in srgb, var(--rise-media-shade) 45%, transparent);

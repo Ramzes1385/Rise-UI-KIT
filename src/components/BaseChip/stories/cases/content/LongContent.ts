@@ -6,7 +6,7 @@ import type { StoryObj } from '@storybook/vue3-vite'
 import { storySource, useStorySetup } from '@/stories/helpers'
 
 const template = `
-	<div style="padding: 12px 64px 12px 12px;">
+	<div style="padding-block: 12px; padding-inline: 12px 64px;">
 		<BaseChip v-bind="args"><BaseButton variant="outline">Журнал изменений</BaseButton></BaseChip>
 	</div>
 `

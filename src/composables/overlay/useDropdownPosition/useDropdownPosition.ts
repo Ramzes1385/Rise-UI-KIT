@@ -214,18 +214,21 @@ function buildPanelStyle(
 
 /**
  * Слушатели пересчёта открытой панели: прокрутка (в любом контейнере), размер окна, размер самой панели
- * (подгрузились пункты) и триггера (поле с бейджами выросло на строку). `listen` повторно наблюдатель размера не создаёт
+ * (подгрузились пункты) и триггера (поле с бейджами выросло на строку). `listen` повторно наблюдатель размера не создаёт.
+ * Размер окна — `onResize`: панель на старом месте у нового края окна переносит строки иначе, и её размер верен
+ * только после перерисовки на новом месте — нужен второй проход (иначе в RTL панель оставалась в стороне от триггера)
  */
 function useRepositionListeners(
 	update: () => void,
-	dropdownRef: Ref<HTMLElement | null>,
-	wrapperRef: Ref<HTMLElement | null>,
+	refs: { dropdownRef: Ref<HTMLElement | null>; wrapperRef: Ref<HTMLElement | null> },
+	onResize: () => void,
 ): { listen: () => void; unlisten: () => void } {
+	const { dropdownRef, wrapperRef } = refs
 	let resizeObserver: ResizeObserver | null = null
 	return {
 		listen: () => {
 			window.addEventListener('scroll', update, true)
-			window.addEventListener('resize', update)
+			window.addEventListener('resize', onResize)
 			nextTick(() => {
 				if (!dropdownRef.value || resizeObserver) return
 				resizeObserver = new ResizeObserver(() => update())
@@ -235,7 +238,7 @@ function useRepositionListeners(
 		},
 		unlisten: () => {
 			window.removeEventListener('scroll', update, true)
-			window.removeEventListener('resize', update)
+			window.removeEventListener('resize', onResize)
 			resizeObserver?.disconnect()
 			resizeObserver = null
 		},
@@ -300,13 +303,13 @@ function useDropdownPosition(options: UseDropdownPositionOptions) {
 		}),
 	)
 
-	const { listen, unlisten } = useRepositionListeners(updatePosition, dropdownRef, wrapperRef)
-
 	/** Пересчитать сейчас и после отрисовки, когда известен размер панели */
 	function refresh(): void {
 		updatePosition()
 		nextTick(updatePosition)
 	}
+
+	const { listen, unlisten } = useRepositionListeners(updatePosition, { dropdownRef, wrapperRef }, refresh)
 
 	watch(isOpen, (open: boolean) => {
 		if (!open) {

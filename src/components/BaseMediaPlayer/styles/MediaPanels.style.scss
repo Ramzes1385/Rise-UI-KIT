@@ -127,7 +127,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: sz(8px);
-		padding: sz(10px) sz(10px) sz(10px) sz(20px);
+		padding-block: sz(10px);
+		padding-inline: sz(20px) sz(10px);
 		border-bottom: 1px solid color-mix(in srgb, var(--rise-media-highlight) 10%, transparent);
 
 		.base-media-player__control::after {
@@ -630,7 +631,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: sz(8px);
-		padding: sz(10px) sz(10px) sz(10px) sz(20px);
+		padding-block: sz(10px);
+		padding-inline: sz(20px) sz(10px);
 		border-bottom: 1px solid var(--media-border);
 
 		.base-media-player__control::after {

@@ -8,6 +8,10 @@
  *   (`left`, `margin-left`, `text-align: left`, `float`), `translateX` без учёта направления, поповер у не того края и т. п.
  *   Строчные теги без класса в тексте (`strong`, `em`, `a`, `code`, `span` …) не сравниваются: рамка строчного элемента на нескольких строках не зеркальна.
  *   Дерево с `dir="ltr"` внутри RTL (код, телефоны, шкалы графиков) и дерево с собственным `dir="rtl"` в самой истории не сравниваются;
+ *   Не сравниваются и ложные для этой модели случаи: строчный элемент в строке с текстом (кириллица и латиница в RTL — сильные
+ *   LTR-символы, порядок слов в строке не меняется), свой текст вперемешку со строчными элементами (вид `text`), элемент с идущей
+ *   анимацией и элемент или родитель нулевой ширины. Ожидаемая асимметрия — `EXPECTED_ASYMMETRY` (поддерево по селектору)
+ *   и `STORY_EXPECTED` (история целиком), у каждого исключения причина; итог печатает, сколько историй не сравнивалось и почему;
  * - `text-align: left|right` и `float: left|right` в вычисленных стилях RTL.
  *
  * `--filter=<regex id>`, `--concurrency=<n>` (по умолчанию 2), `--theme=<light|dark>` (по умолчанию light), `--widths=1280,375`,
@@ -44,6 +48,63 @@ const STORY_TIMEOUT = 150_000
 const SETTLE_MS = 250
 const EXPECTED_MISSING_RE = /__story-missing/
 const TOLERANCE_PX = 2
+/** Попытки открыть историю: навигацию может прервать перезагрузка предыдущей страницы (net::ERR_ABORTED) */
+const GOTO_ATTEMPTS = 3
+/**
+ * Ожидаемая асимметрия: поддерево элемента, который совпал с селектором, не сравнивается на зеркальность;
+ * `story` — только в историях с таким id (панели, телепортированные в body, не лежат в поддереве своего якоря).
+ * Каждое исключение — с причиной (DESIGN_SYSTEM, п. 15, «Не зеркалим» и «Позиционирование панелей»).
+ */
+const EXPECTED_ASYMMETRY = [
+	{ selector: '.base-map__anchor', reason: 'BaseMap: метки стоят по географическим координатам, ось карты физическая' },
+	{
+		selector: '.base-image-map__stage, .base-image-map__anchor, .base-image-map-3d__point',
+		reason: 'BaseImageMap: объекты и метки — по координатам изображения, ось изображения физическая',
+	},
+	{
+		selector: '.base-image-map-editor__point, .base-image-map-editor__handle',
+		reason: 'BaseImageMapEditor: точки фигур — по координатам изображения',
+	},
+	{
+		selector: '.base-color-picker__marker, .base-color-picker__thumb',
+		reason: 'BaseColorPicker: цветовая область и шкала оттенка — физические оси цвета',
+	},
+	{ selector: '.base-avatar-cropper__image', reason: 'BaseAvatarCropper: кадр обрезки — по координатам изображения' },
+	{
+		selector: '.base-subtitle-editor__block, .base-subtitle-editor__playhead, .base-waveform__selection',
+		reason: 'BaseSubtitleEditor и BaseWaveform: дорожка времени идёт слева направо в любом направлении',
+	},
+	{ selector: '.base-flow-map__review-pin', reason: 'BaseFlowMap: метки ревью — по координатам холста' },
+	{
+		selector: '.base-dropdown__arrow, .base-tour__arrow',
+		reason: 'стрелка панели: координаты ставит JS по центру триггера (физические, stylelint.overrides); центровку проверяет play историй Positions',
+	},
+	{
+		selector: '.base-tooltip-popup',
+		story: /^media-base(media|presentation)player--/,
+		reason: 'BaseMediaPlayer: подсказка кнопки панели управления, а панель — ltr-surface',
+	},
+	{
+		selector: '.base-dropdown__panel',
+		story: /^media-baseimagemap(3d)?--/,
+		reason: 'BaseImageMap: карточка метки открывается у точки изображения (физические координаты)',
+	},
+	{
+		selector: '.base-dropdown__panel--side-left, .base-dropdown__panel--side-right',
+		reason: 'Панель со стороной left или right: position — физическая сторона (start и end — логические)',
+	},
+	{
+		selector: '.base-markdown__table th[style*="text-align"], .base-markdown__table td[style*="text-align"]',
+		reason: 'BaseMarkdown: выравнивание колонки (:--- и ---:) задал автор таблицы, это физическая сторона',
+	},
+]
+/** Истории, где физические стороны — предмет показа; ошибки, axe и переполнение у них проверяются как у всех */
+const STORY_EXPECTED = [
+	{
+		id: /^overlay-(basepopover--positions|basehovercard--placement|basepopconfirm--positions|basetour--placements)$/,
+		reason: 'сетка сторон top / bottom / left / right: left и right — физические стороны (DESIGN_SYSTEM, п. 15)',
+	},
+]
 const MAX_MIRROR_PER_STORY = 40
 const INLINE_TEXT_TAGS = new Set([
 	'a',
@@ -140,9 +201,13 @@ async function runAxe(rules) {
 
 /**
  * Снимок раскладки в браузере: плоский список элементов с горизонтальными координатами и вычисленными свойствами,
- * затем переполнение страницы. Элемент — [путь, тег, класс, x, ширина, text-align, float, direction, x текста, ширина текста].
+ * затем переполнение страницы. Элемент — [путь, тег, класс, x, ширина, text-align, float, direction, x текста, ширина текста, флаги].
+ * Флаги: `i` — строчный элемент в строке с текстом, `m` — свой текст вперемешку со строчными элементами, `a` — идёт анимация
+ * у элемента или предка,
+ * `z` — ширина элемента до 1 px (в том числе visually-hidden) или нет области содержимого (ширина не больше отступов) у элемента
+ * или родителя, `h` — под указателем (:hover; указатель стоит в физических координатах), `f` — position: fixed, `x<номер>` — поддерево ожидаемой асимметрии (`EXPECTED_ASYMMETRY`).
  */
-function takeSnapshot() {
+function takeSnapshot(expectedSelectors) {
 	const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'HEAD'])
 	const vw = document.documentElement.clientWidth
 	const round = value => Math.round(value * 10) / 10
@@ -173,14 +238,44 @@ function takeSnapshot() {
 		return value.split(/\s+/).filter(Boolean).slice(0, 2).join('.')
 	}
 
-	function walk(element, parentPath, index, clip) {
+	const hasText = element => Array.from(element.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+	const isInlineLevel = style => style.display.startsWith('inline')
+	const expectedIndex = element => expectedSelectors.findIndex(selector => selector && element.matches(selector))
+
+	function flagsOf(element, style, rect, inherited) {
+		const { exempt, isAnimated } = inherited
+		let flags = exempt >= 0 ? `x${exempt}` : ''
+		const parent = element.parentElement
+		if (isInlineLevel(style) && parent && hasText(parent)) flags += 'i'
+		const isMixed = Array.from(element.children).some(child => isInlineLevel(getComputedStyle(child)) && child.textContent.trim())
+		if (hasText(element) && isMixed) flags += 'm'
+		if (isAnimated) flags += 'a'
+		if (rect.width <= 1 || hasNoContentBox(element, style) || (parent && hasNoContentBox(parent, getComputedStyle(parent))))
+			flags += 'z'
+		if (inherited.hovered) flags += 'h'
+		if (style.position === 'fixed') flags += 'f'
+		return flags
+	}
+
+	const hasNoContentBox = (element, style) =>
+		style.display !== 'inline' && element.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd) <= 0
+	const isRunning = element => element.getAnimations().some(animation => animation.playState === 'running')
+
+	const isPointerTarget = element => element.matches(':hover') && !element.querySelector(':hover')
+
+	function walk(element, parentPath, index, clip, parentState = { exempt: -1, isAnimated: false, hovered: false }) {
 		if (SKIP.has(element.tagName)) return
 		const style = getComputedStyle(element)
 		if (style.display === 'none') return
 		const path = `${parentPath}/${element.tagName.toLowerCase()}${index}`
+		const state = {
+			exempt: parentState.exempt >= 0 ? parentState.exempt : expectedIndex(element),
+			isAnimated: parentState.isAnimated || isRunning(element),
+			hovered: parentState.hovered || isPointerTarget(element),
+		}
 		let childClip = clip
 		if (style.display === 'contents') {
-			Array.from(element.children).forEach((child, childIndex) => walk(child, path, childIndex, clip))
+			Array.from(element.children).forEach((child, childIndex) => walk(child, path, childIndex, clip, state))
 			return
 		}
 		const rect = element.getBoundingClientRect()
@@ -203,6 +298,7 @@ function takeSnapshot() {
 					style.direction,
 					own[0],
 					own[1],
+					flagsOf(element, style, rect, state),
 				])
 			}
 			if (visible[1] > visible[0] && style.opacity !== '0') {
@@ -219,7 +315,7 @@ function takeSnapshot() {
 		if (element instanceof SVGElement && element.tagName.toLowerCase() === 'svg') return
 		if (style.overflowX !== 'visible' && rect.width > 0) childClip = [Math.max(base[0], rect.left), Math.min(base[1], rect.right)]
 		else if (isFixed) childClip = base
-		Array.from(element.children).forEach((child, childIndex) => walk(child, path, childIndex, childClip))
+		Array.from(element.children).forEach((child, childIndex) => walk(child, path, childIndex, childClip, state))
 	}
 
 	const roots = Array.from(document.body.children).filter(
@@ -239,6 +335,26 @@ function takeSnapshot() {
 	}
 }
 
+/** Селекторы ожидаемой асимметрии для истории; чужие для неё — null, чтобы номер исключения совпадал с `EXPECTED_ASYMMETRY` */
+function expectedSelectors(id) {
+	return EXPECTED_ASYMMETRY.map(item => (item.story && !item.story.test(id) ? null : item.selector))
+}
+
+/** Переход к истории с повтором: прерванная навигация (net::ERR_ABORTED) — не ошибка истории, а гонка с прошлой страницей */
+async function gotoStory(page, url) {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			// Пустая страница между историями: прошлая история не может перезагрузить себя поверх новой навигации
+			await page.goto('about:blank')
+			await page.goto(url, { waitUntil: 'load', timeout: 60_000 })
+			return
+		} catch (error) {
+			if (attempt >= GOTO_ATTEMPTS || !/ERR_ABORTED|interrupted by another navigation/.test(String(error.message))) throw error
+			await page.waitForTimeout(500)
+		}
+	}
+}
+
 async function openStory(page, options, story, dir, width) {
 	const result = { errors: [], violations: [], snapshots: {} }
 	const onPageError = error => result.errors.push(`Исключение: ${String(error.message).slice(0, 200)}`)
@@ -255,10 +371,7 @@ async function openStory(page, options, story, dir, width) {
 	try {
 		await page.setViewportSize({ width, height: 900 })
 		const globals = `theme:${options.theme};dir:${dir}`
-		await page.goto(`${options.url}/iframe.html?id=${story.id}&viewMode=story&globals=${globals}`, {
-			waitUntil: 'load',
-			timeout: 60_000,
-		})
+		await gotoStory(page, `${options.url}/iframe.html?id=${story.id}&viewMode=story&globals=${globals}`)
 		const phase = await page
 			.waitForFunction(
 				({ finalPhases, quietMs }) => {
@@ -287,8 +400,10 @@ async function openStory(page, options, story, dir, width) {
 				await page.setViewportSize({ width: size, height: 900 })
 				await page.waitForTimeout(SETTLE_MS)
 			}
-			result.snapshots[size] = await page.evaluate(takeSnapshot)
+			result.snapshots[size] = await page.evaluate(takeSnapshot, expectedSelectors(story.id))
 		}
+		const applied = Object.values(result.snapshots)[0]?.dir || 'ltr'
+		if (applied !== dir) result.errors.push(`Направление не применилось: ждали ${dir}, у страницы ${applied}`)
 	} catch (error) {
 		result.errors.push(`Сбой проверки: ${String(error.message).slice(0, 200)}`)
 	} finally {
@@ -314,7 +429,23 @@ function loadSnapshot(folder, dir, id) {
 	return existsSync(file) ? JSON.parse(gunzipSync(readFileSync(file)).toString()) : null
 }
 
-const E = { path: 0, tag: 1, cls: 2, x: 3, w: 4, align: 5, float: 6, dir: 7, tx: 8, tw: 9 }
+const E = { path: 0, tag: 1, cls: 2, x: 3, w: 4, align: 5, float: 6, dir: 7, tx: 8, tw: 9, flags: 10 }
+
+/** Почему элемент не сравнивается: ожидаемая асимметрия (`x<номер>`) или ложное срабатывание модели сравнения */
+function skipReason(left, right) {
+	const flags = `${left[E.flags] ?? ''}${right[E.flags] ?? ''}`
+	const expected = /x(\d+)/.exec(flags)
+	if (expected) return `expected:${expected[1]}`
+	// Кириллица и латиница в RTL — сильные LTR-символы: строка сохраняет порядок слов, и строчный элемент внутри неё не зеркален
+	if (flags.includes('i')) return 'inline'
+	// Вращение и пульсация меняют рамку элемента от кадра к кадру
+	if (flags.includes('a')) return 'animated'
+	// Колонка шириной 0 (содержимое переполняет её к концу строки) или скрытый элемент 1×1 px: положение не видно
+	if (flags.includes('z')) return 'zero-width'
+	// Указатель после play стоит в тех же координатах окна: в RTL под ним другой элемент, у наведённого другой масштаб и тень
+	if (flags.includes('h')) return 'hover'
+	return ''
+}
 
 function parentOf(path) {
 	return path.slice(0, path.lastIndexOf('/'))
@@ -333,14 +464,21 @@ function compareMirror(ltr, rtl) {
 		return viewport(snapshot)
 	}
 	const issues = []
+	const skipped = {}
 	let compared = 0
 	for (const [path, right] of byPathRtl) {
 		const left = byPathLtr.get(path)
 		if (!left || left[E.tag] !== right[E.tag] || left[E.dir] === 'rtl') continue
 		if (INLINE_TEXT_TAGS.has(right[E.tag]) && !right[E.cls]) continue
-		const parentLtr = findParent(byPathLtr, ltr, path)
-		const parentRtl = findParent(byPathRtl, rtl, path)
+		const isFixed = `${left[E.flags] ?? ''}${right[E.flags] ?? ''}`.includes('f')
+		const parentLtr = isFixed ? { x: 0, w: ltr.vw, dir: 'ltr' } : findParent(byPathLtr, ltr, path)
+		const parentRtl = isFixed ? { x: 0, w: rtl.vw, dir: 'rtl' } : findParent(byPathRtl, rtl, path)
 		if (parentRtl.dir !== 'rtl' || parentLtr.dir === 'rtl') continue
+		const reason = skipReason(left, right) || (Math.abs(parentLtr.w - parentRtl.w) > TOLERANCE_PX * 4 ? 'parent-width' : '')
+		if (reason) {
+			skipped[reason] = (skipped[reason] ?? 0) + 1
+			continue
+		}
 		compared++
 		const offsetLtr = left[E.x] - parentLtr.x
 		const offsetRtl = parentRtl.x + parentRtl.w - (right[E.x] + right[E.w])
@@ -348,7 +486,8 @@ function compareMirror(ltr, rtl) {
 		if (Math.abs(delta) > TOLERANCE_PX && Math.abs(left[E.w] - right[E.w]) <= TOLERANCE_PX * 4) {
 			issues.push({ kind: 'offset', tag: right[E.tag], cls: right[E.cls], parent: parentRtl.cls || parentRtl.tag, delta })
 		}
-		if (right[E.dir] === 'rtl' && left[E.tw] && right[E.tw]) {
+		const isMixedText = `${left[E.flags] ?? ''}${right[E.flags] ?? ''}`.includes('m')
+		if (right[E.dir] === 'rtl' && left[E.tw] && right[E.tw] && !isMixedText) {
 			const textLtr = left[E.tx] - left[E.x]
 			const textRtl = right[E.x] + right[E.w] - (right[E.tx] + right[E.tw])
 			const textDelta = Math.round((textRtl - textLtr) * 10) / 10
@@ -369,7 +508,7 @@ function compareMirror(ltr, rtl) {
 			issues.push({ kind: 'float', tag: right[E.tag], cls: right[E.cls], parent: parentRtl.cls || parentRtl.tag, delta: 0 })
 		}
 	}
-	return { compared, issues }
+	return { compared, issues, skipped }
 }
 
 function bleedOf(snapshot) {
@@ -388,7 +527,8 @@ function normalizeError(error) {
 }
 
 function analyze(story, ltr, rtl, widths) {
-	const entry = { id: story.id, errors: [], violations: [], overflow: [], mirror: [], mirrorCount: 0, compared: 0 }
+	const entry = { id: story.id, errors: [], violations: [], overflow: [], mirror: [], mirrorCount: 0, compared: 0, skipped: {} }
+	const storyExpected = STORY_EXPECTED.findIndex(item => item.id.test(story.id))
 	const ltrErrors = new Set(ltr.errors.map(normalizeError))
 	entry.errors = rtl.errors.filter(error => !ltrErrors.has(normalizeError(error)))
 	const ltrAxe = new Set(ltr.violations.map(violation => `${violation.id}|${violation.target}`))
@@ -403,13 +543,33 @@ function analyze(story, ltr, rtl, widths) {
 		const isLeftNew = rtlBleed.left > TOLERANCE_PX && rtlBleed.left > Math.max(ltrBleed.left, ltrBleed.right) + TOLERANCE_PX
 		const isRightNew = rtlBleed.right > TOLERANCE_PX && rtlBleed.right > Math.max(ltrBleed.left, ltrBleed.right) + TOLERANCE_PX
 		if (isPageNew || isLeftNew || isRightNew) entry.overflow.push({ width, ltr: ltrBleed, rtl: rtlBleed })
-		const { compared, issues } = compareMirror(left, right)
+		if (storyExpected >= 0) {
+			entry.skipped[`story:${storyExpected}`] = (entry.skipped[`story:${storyExpected}`] ?? 0) + 1
+			continue
+		}
+		const { compared, issues, skipped } = compareMirror(left, right)
 		entry.compared += compared
 		for (const issue of issues) entry.mirror.push({ width, ...issue })
+		for (const [reason, count] of Object.entries(skipped)) entry.skipped[reason] = (entry.skipped[reason] ?? 0) + count
 	}
 	entry.mirrorCount = entry.mirror.length
 	entry.mirror = entry.mirror.slice(0, MAX_MIRROR_PER_STORY)
 	return entry
+}
+
+const SKIP_TEXT = {
+	inline: 'строчный элемент в строке с текстом: LTR-текст в RTL не меняет порядок слов',
+	animated: 'идёт анимация: рамка меняется от кадра к кадру',
+	'zero-width': 'ширина до 1 px (visually-hidden) или нет области содержимого у элемента или родителя',
+	hover: 'элемент под указателем: указатель стоит в физических координатах окна',
+	'parent-width': 'у родителя в LTR и RTL разная ширина (другое содержимое или состояние): отступы несравнимы, как и у самого родителя',
+}
+
+function describeSkip(reason) {
+	const [kind, index] = reason.split(':')
+	if (kind === 'expected') return `ожидаемая асимметрия — ${EXPECTED_ASYMMETRY[index].reason}`
+	if (kind === 'story') return `история целиком — ${STORY_EXPECTED[index].reason}`
+	return SKIP_TEXT[reason]
 }
 
 function summarize(results, widths) {
@@ -432,6 +592,12 @@ function summarize(results, widths) {
 	console.log(`RTL-only нарушения axe: ${results.filter(entry => entry.violations.length).length}`)
 	console.log(`Переполнение страницы или выход за край только в RTL: ${results.filter(entry => entry.overflow.length).length}`)
 	console.log(`Истории с расхождением зеркала: ${withMirror.length} (по видам: ${JSON.stringify(kinds)})`)
+	const explained = new Map()
+	for (const entry of results) {
+		for (const reason of Object.keys(entry.skipped ?? {})) explained.set(reason, (explained.get(reason) ?? 0) + 1)
+	}
+	console.log('\nНе сравнивались (причина — историй):')
+	for (const [reason, stories] of [...explained.entries()].sort()) console.log(`  ${describeSkip(reason)} — ${stories}`)
 	console.log('\nНаиболее частые расхождения (вид тег.класс — историй):')
 	for (const [key, item] of top) console.log(`  ${key} — ${item.stories.size}`)
 }

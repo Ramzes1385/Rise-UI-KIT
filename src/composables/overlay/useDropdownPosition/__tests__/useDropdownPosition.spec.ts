@@ -309,6 +309,23 @@ describe('useDropdownPosition', () => {
 		expect(removeSpy).toHaveBeenCalledWith('resize', expect.any(Function))
 	})
 
+	it('изменение окна: второй проход после перерисовки берёт размер панели на новом месте', async () => {
+		let panelWidth = 100
+		const panel = document.createElement('div')
+		Object.defineProperty(panel, 'offsetWidth', { get: () => panelWidth })
+		Object.defineProperty(panel, 'offsetHeight', { value: 50 })
+		const { api, wrapper } = setup({ position: 'bottom-end', panel })
+		await nextTick()
+		expect(api.coords.value.left).toBe(500)
+
+		window.dispatchEvent(new Event('resize'))
+		panelWidth = 150
+		expect(api.coords.value.left).toBe(500)
+		await nextTick()
+		expect(api.coords.value.left).toBe(450)
+		wrapper.unmount()
+	})
+
 	it('пересчёт с тем же углом оставляет прежний объект coords: панель и её содержимое не перерисовываются', async () => {
 		const { api } = setup()
 		await nextTick()

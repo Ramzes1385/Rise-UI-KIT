@@ -145,7 +145,7 @@
 
 	&--cube &__slide {
 		opacity: clamp(0, calc(2 - var(--slide-distance, 0)), 1);
-		transform: translateZ(-50cqw) rotateY(calc(var(--slide-offset, 0) * 90deg)) translateZ(50cqw);
+		transform: translateZ(-50cqw) rotateY(calc(var(--slide-offset, 0) * var(--rise-dir, 1) * 90deg)) translateZ(50cqw);
 		border-radius: sz(ct(slider, slide-radius, var(--rise-radius-lg)));
 		backface-visibility: hidden;
 	}
@@ -368,7 +368,7 @@
 		background-color: transparent;
 		cursor: pointer;
 		transform: translate(
-			calc(var(--base-slider-dot-shift, 0) * var(--base-slider-dot-x) * #{sz(8px)}),
+			calc(var(--base-slider-dot-shift, 0) * var(--base-slider-dot-x) * var(--rise-dir, 1) * #{sz(8px)}),
 			calc(var(--base-slider-dot-shift, 0) * var(--base-slider-dot-y) * #{sz(8px)})
 		);
 		transition: transform var(--rise-duration) var(--rise-ease);

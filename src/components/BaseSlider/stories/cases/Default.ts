@@ -1,6 +1,6 @@
-import { sliderNav } from '../shared'
-import { expect } from 'storybook/test'
 import type meta from '../BaseSlider.stories'
+import { dotGaps, sliderNav } from '../shared'
+import { expect, waitFor } from 'storybook/test'
 import type { StoryObj } from '@storybook/vue3-vite'
 
 export const Default: StoryObj<typeof meta> = {
@@ -17,5 +17,6 @@ export const Default: StoryObj<typeof meta> = {
 		await userEvent.click(sliderNav(canvasElement, 4))
 		await expect(sliderNav(canvasElement, 4)).toHaveAttribute('aria-current', 'true')
 		await expect(args.onChange).toHaveBeenLastCalledWith(3)
+		await waitFor(() => expect(Math.min(...dotGaps(canvasElement))).toBeGreaterThan(2))
 	},
 }
