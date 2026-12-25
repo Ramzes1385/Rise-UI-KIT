@@ -62,7 +62,8 @@ export const Theming: StoryObj<typeof meta> = {
 			await userEvent.pointer({ keys: '[MouseRight]', target: canvas.getByRole('button', { name }) })
 			const item = within(await screen.findByRole('menu', { name })).getAllByRole('menuitem')[0]
 			const style = getComputedStyle(item)
-			const result = { item, paddingInlineStart: style.paddingInlineStart, radius: style.borderTopLeftRadius }
+			const panelWidth = getComputedStyle(item.closest('.base-dropdown__panel')!).minWidth
+			const result = { item, panelWidth, paddingInlineStart: style.paddingInlineStart, radius: style.borderTopLeftRadius }
 			await userEvent.keyboard('{Escape}')
 			await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
 			return result
@@ -75,6 +76,8 @@ export const Theming: StoryObj<typeof meta> = {
 		if (!isStoryBranded()) await expect(themed.radius).not.toBe(plain.radius)
 		if (!isStoryBranded()) await expect(themed.paddingInlineStart).toBe('12px')
 		if (!isStoryBranded()) await expect(plain.paddingInlineStart).toBe('8px')
+		if (!isStoryBranded()) await expect(plain.panelWidth).toBe('180px')
+		if (!isStoryBranded()) await expect(themed.panelWidth).toBe('220px')
 		await expect(classed.item).toHaveClass('base-dropdown-menu__item', 'base-context-menu__item', 'story-themed-item')
 	},
 }

@@ -32,6 +32,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
 import '../styles/BaseDropdownMenu.style.scss'
 import { BaseDropdown } from '@components/BaseDropdown'
 import DropdownMenuContent from './DropdownMenuContent.vue'
