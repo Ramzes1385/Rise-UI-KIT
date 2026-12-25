@@ -1,6 +1,6 @@
 /** Composable: удержание фокуса внутри модального окна */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
-import type { UseFocusTrapOptions } from './types/useFocusTrap.types'
+import type { UseFocusTrapOptions, UseFocusTrapReturn } from './types/useFocusTrap.types'
 
 const FOCUSABLE_SELECTOR = [
 	'a[href]',
@@ -25,12 +25,12 @@ export function getTabbableElements(container: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Перевести фокус внутрь контейнера: [autofocus], иначе первый фокусируемый, иначе сам контейнер.
+ * Перевести фокус внутрь контейнера: цель потребителя, иначе [autofocus], иначе первый фокусируемый, иначе сам контейнер.
  * Без прокрутки: панель ещё въезжает из-за края (transform), и браузер прокрутил бы к ней ближайший
  * контейнер с `overflow: hidden` — содержимое под панелью дёргалось бы в сторону и обратно
  */
-function focusInitial(container: HTMLElement): void {
-	const target = container.querySelector<HTMLElement>('[autofocus]') ?? getTabbableElements(container)[0]
+function moveFocusInside(container: HTMLElement, preferred: HTMLElement | null | undefined): void {
+	const target = preferred ?? container.querySelector<HTMLElement>('[autofocus]') ?? getTabbableElements(container)[0]
 	if (target) {
 		target.focus({ preventScroll: true })
 		return
@@ -104,10 +104,11 @@ function cycleTabFocus(event: KeyboardEvent, container: HTMLElement): void {
 /**
  * Composable для модальных окон: удерживает фокус клавиатуры внутри контейнера.
  * При активации запоминает элемент с фокусом (обычно триггер) и переводит фокус внутрь:
- * на элемент с [autofocus], иначе на первый фокусируемый, иначе на сам контейнер (tabindex="-1").
+ * на элемент из `getInitialFocus`, иначе с [autofocus], иначе на первый фокусируемый, иначе на сам контейнер (tabindex="-1").
  * Если фокус уже внутри (дочерний компонент сфокусировал поле при монтировании), он не перебивается.
  * Tab и Shift+Tab циклически обходят элементы контейнера, не уходя на страницу под оверлеем.
  * При деактивации или размонтировании возвращает фокус на запомненный элемент, если он ещё в DOM.
+ * `focusInitial` из результата повторяет перевод фокуса, когда содержимое открытого окна сменилось.
  * Работает только в браузере: до монтирования (и при SSR) к document не обращается.
  *
  * @example
@@ -120,8 +121,8 @@ function cycleTabFocus(event: KeyboardEvent, container: HTMLElement): void {
  * })
  * ```
  */
-function useFocusTrap(options: UseFocusTrapOptions): void {
-	const { containerRef, isActive, getLinkedElements } = options
+function useFocusTrap(options: UseFocusTrapOptions): UseFocusTrapReturn {
+	const { containerRef, isActive, getLinkedElements, getInitialFocus } = options
 
 	/** Элемент, с которого открыли окно: на него вернётся фокус после закрытия */
 	let returnFocusTarget: HTMLElement | null = null
@@ -139,6 +140,12 @@ function useFocusTrap(options: UseFocusTrapOptions): void {
 		cycleTabFocus(event, container)
 	}
 
+	function focusInitial(): void {
+		const container = containerRef.value
+		// Окно закрыто или контейнер не отрендерен — фокус не трогаем
+		if (isActive() && container) moveFocusInside(container, getInitialFocus?.(container))
+	}
+
 	/** Включить ловушку. Вызывается только при переходе в активное состояние, дважды подряд не срабатывает */
 	function activate(): void {
 		document.addEventListener('keydown', handleKeydown)
@@ -149,8 +156,7 @@ function useFocusTrap(options: UseFocusTrapOptions): void {
 		if (container?.contains(active)) return
 
 		returnFocusTarget = active instanceof HTMLElement && active !== document.body ? active : null
-		// Без контейнера (не отрендерен) фокус не трогаем
-		if (container) focusInitial(container)
+		focusInitial()
 	}
 
 	/**
@@ -186,6 +192,8 @@ function useFocusTrap(options: UseFocusTrapOptions): void {
 	})
 
 	onBeforeUnmount(deactivate)
+
+	return { focusInitial }
 }
 
 export { useFocusTrap }

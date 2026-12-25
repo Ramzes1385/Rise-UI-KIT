@@ -8,6 +8,7 @@
 					animationClass,
 					variantClass,
 					fullScreenClass,
+					placementClass,
 					isContained && 'base-modal--contained',
 					!hasOverlay && 'base-modal--no-overlay',
 					classes.root,
@@ -21,8 +22,8 @@
 					:class="[ui('content'), classes.content]"
 					:role="dialogRole"
 					:aria-modal="isModal ? 'true' : undefined"
-					:aria-labelledby="title ? titleId : undefined"
-					:aria-label="title ? undefined : ariaLabel"
+					:aria-labelledby="labelledby"
+					:aria-label="label"
 					:aria-describedby="ariaDescribedby">
 					<div v-if="title" :class="[ui('header'), classes.header]">
 						<div :class="[ui('header-left'), classes.headerLeft]">
@@ -79,6 +80,7 @@ const props = withDefaults(
 		closeOnOverlay: true,
 		closeOnEscape: true,
 		sizeScale: SIZE_SCALE_DEFAULT,
+		placement: 'center',
 		isContained: false,
 		hasOverlay: true,
 		dialogRole: 'dialog',
@@ -97,6 +99,7 @@ const {
 	teleportTarget,
 	hasFooter,
 	fullScreenClass,
+	placementClass,
 	layerStyle,
 	handleOverlayClick,
 	handleOverlayPointerdown,
@@ -104,10 +107,15 @@ const {
 	contentRef,
 	bodyRef,
 	titleId,
+	labelledby,
+	label,
 	isBodyScrollable,
 	isModal,
 	ui,
 	animationClass,
 	themeAttrs,
+	exposed,
 } = useBaseModal(props, emit)
+
+defineExpose(exposed)
 </script>

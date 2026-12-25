@@ -383,3 +383,40 @@ describe('useFocusTrap: связанные элементы (getLinkedElements)'
 		expect(screen.getByRole('button', { name: 'Вторая' })).toHaveFocus()
 	})
 })
+
+describe('useFocusTrap: цель первого фокуса', () => {
+	it('getInitialFocus важнее autofocus, focusInitial повторяет перевод, у закрытого окна — без действия', async () => {
+		let focusInitial!: () => void
+		const Host = defineComponent({
+			setup() {
+				const isOpen = ref(false)
+				const dialogRef = ref<HTMLElement | null>(null)
+				const trap = useFocusTrap({
+					containerRef: dialogRef,
+					isActive: () => isOpen.value,
+					getInitialFocus: container => container.querySelector('h2'),
+				})
+				focusInitial = trap.focusInitial
+				return { isOpen, dialogRef }
+			},
+			template: `
+				<div>
+					<button type="button" @click="isOpen = true">Открыть</button>
+					<div v-if="isOpen" ref="dialogRef" role="dialog" aria-label="Диалог">
+						<h2 tabindex="-1">Шаг</h2>
+						<input aria-label="Имя" autofocus />
+					</div>
+				</div>
+			`,
+		})
+		render(Host)
+		focusInitial()
+		expect(document.body).toHaveFocus()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Открыть' }))
+		await waitFor(() => expect(screen.getByRole('heading', { name: 'Шаг' })).toHaveFocus())
+		await userEvent.click(screen.getByRole('textbox', { name: 'Имя' }))
+		focusInitial()
+		expect(screen.getByRole('heading', { name: 'Шаг' })).toHaveFocus()
+	})
+})

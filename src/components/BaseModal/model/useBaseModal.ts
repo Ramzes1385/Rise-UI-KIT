@@ -4,9 +4,9 @@ import { usePopup } from '@composables/overlay/usePopup'
 import { useLayerIndex } from '@composables/app/useLayerStack'
 import { useFocusTrap } from '@composables/overlay/useFocusTrap'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
-import type { BaseModalEmits, BaseModalProps } from '../types/BaseModal.types'
 import { useScrollableRegion } from '@composables/interaction/useScrollableRegion'
 import { useOwnThemeAttrs, useTeleportTarget } from '@composables/app/useTeleportTarget'
+import type { BaseModalEmits, BaseModalExpose, BaseModalProps } from '../types/BaseModal.types'
 
 const MODAL_ELEMENTS = ['root', 'content', 'header', 'headerLeft', 'title', 'close', 'body', 'footer']
 
@@ -30,15 +30,34 @@ function useModalDialog(props: BaseModalProps) {
 	const titleId = useId()
 	const { isScrollable: isBodyScrollable } = useScrollableRegion({ elementRef: bodyRef })
 	const isModal = computed(() => !props.isContained)
-	useFocusTrap({ containerRef: contentRef, isActive: () => Boolean(props.isOpen) && isModal.value })
+	const { focusInitial } = useFocusTrap({
+		containerRef: contentRef,
+		isActive: () => Boolean(props.isOpen) && isModal.value,
+		getInitialFocus: container => (props.initialFocus ? container.querySelector<HTMLElement>(props.initialFocus) : null),
+	})
+	const exposed: BaseModalExpose = {
+		get contentRef() {
+			return contentRef.value
+		},
+		focusInitial,
+	}
 
-	return { contentRef, bodyRef, titleId, isBodyScrollable, isModal }
+	return { contentRef, bodyRef, titleId, isBodyScrollable, isModal, exposed }
+}
+
+function useModalNaming(props: BaseModalProps, titleId: string) {
+	const labelledby = computed(() => (props.title ? titleId : props.ariaLabelledby))
+	return {
+		labelledby,
+		label: computed(() => (labelledby.value ? undefined : props.ariaLabel)),
+	}
 }
 
 export function useBaseModal(props: BaseModalProps, emit: BaseModalEmits) {
 	const teleportTarget = useTeleportTarget()
 	const standard = useStandardBaseComponent('base-modal', props, MODAL_ELEMENTS)
 	const slots = useSlots()
+	const dialog = useModalDialog(props)
 
 	return {
 		...standard,
@@ -48,8 +67,10 @@ export function useBaseModal(props: BaseModalProps, emit: BaseModalEmits) {
 		themeAttrs: useOwnThemeAttrs(() => Boolean(props.isOpen)),
 		hasFooter: computed(() => Boolean(slots.footer)),
 		fullScreenClass: computed(() => (props.fullScreen ? `base-modal--fullscreen-${props.fullScreen}` : undefined)),
+		placementClass: computed(() => `base-modal--placement-${props.placement ?? 'center'}`),
 		layerStyle: useLayerIndex(() => props.isOpen),
 		...useModalClose(props, emit),
-		...useModalDialog(props),
+		...useModalNaming(props, dialog.titleId),
+		...dialog,
 	}
 }
