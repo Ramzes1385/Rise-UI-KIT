@@ -1,9 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import BaseModal from '../ui/BaseModal.vue'
+import BaseModal from '../../ui/BaseModal.vue'
 import userEvent from '@testing-library/user-event'
 import { defineComponent, nextTick, ref } from 'vue'
 import { render, screen, waitFor } from '@testing-library/vue'
-import type { BaseModalExpose, ModalPlacement } from '../types/BaseModal.types'
+import type { BaseModalExpose, ModalPlacement } from '../../types/BaseModal.types'
 
 const OWN_HEADING = '<h2 id="own-heading" tabindex="-1">Шаг первый</h2><button type="button">Далее</button>'
 
