@@ -70,6 +70,7 @@
     "build/config/cssSplit.ts",
     "build/plugins/subpaths.ts",
     "build/plugins/fonts.ts",
+    "build/plugins/virtualEntry.ts",
     "build/plugins/subpathCss.ts",
     "build/config/subpaths.ts",
     "build/config/css.ts",

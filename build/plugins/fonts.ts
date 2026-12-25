@@ -14,6 +14,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
 import type { Plugin } from 'vite'
+import { virtualEntryName } from './virtualEntry.ts'
 
 /** Исходники шрифтов кита: `_fonts.scss`, `files/`, `cjk/`, уведомление о лицензиях */
 const FONTS_SOURCE_DIR = 'src/styles/fonts'
@@ -46,10 +47,9 @@ export function createFontsPlugin(root: string = process.cwd()): Plugin {
 	return {
 		name: 'rise:fonts',
 		apply: 'build',
-		// Vite приводит входы `build.lib.entry` к абсолютному пути: код языка — всё после префикса
 		resolveId(id) {
-			const index = id.indexOf(LOCALE_VIRTUAL)
-			return index < 0 ? null : `${LOCALE_RESOLVED}${id.slice(index + LOCALE_VIRTUAL.length)}`
+			const code = virtualEntryName(id, LOCALE_VIRTUAL)
+			return code === null ? null : `${LOCALE_RESOLVED}${code}`
 		},
 		load(id) {
 			const font = CJK_FONTS.find(({ code }) => id === `${LOCALE_RESOLVED}${code}`)

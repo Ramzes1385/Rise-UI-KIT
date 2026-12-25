@@ -16,6 +16,7 @@
 import { posix, resolve } from 'node:path'
 import type { Plugin, Rollup } from 'vite'
 import { componentCssFile, componentLayerCssFile, componentOfModule, readPublicComponents, subpathEntryName } from '../config/subpaths'
+import { virtualEntryName } from './virtualEntry.ts'
 
 const VIRTUAL_PREFIX = 'virtual:rise-subpath/'
 const RESOLVED_PREFIX = `\0${VIRTUAL_PREFIX}`
@@ -78,10 +79,9 @@ export function createSubpathsPlugin(root: string = process.cwd()): Plugin {
 	return {
 		name: 'rise:subpaths',
 		apply: 'build',
-		// Vite приводит входы `build.lib.entry` к абсолютному пути: имя компонента — всё после префикса
 		resolveId(id) {
-			const index = id.indexOf(VIRTUAL_PREFIX)
-			return index < 0 ? null : `${RESOLVED_PREFIX}${id.slice(index + VIRTUAL_PREFIX.length)}`
+			const component = virtualEntryName(id, VIRTUAL_PREFIX)
+			return component === null ? null : `${RESOLVED_PREFIX}${component}`
 		},
 		load(id) {
 			if (!id.startsWith(RESOLVED_PREFIX)) return null

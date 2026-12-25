@@ -51,11 +51,12 @@ function findChunkLoops(dist: string): string[] {
 		}
 		return false
 	}
+	const chunkPath = (file: string) => relative(dist, file).replaceAll('\\', '/')
 	const loops: string[] = []
 	for (const [caller, source] of sources) {
 		for (const target of new Set(targets(source, DYNAMIC_IMPORT, caller))) {
 			if (target === caller || staticsOf(target).some(next => reaches(next, caller))) {
-				loops.push(`${relative(dist, caller)} → import() → ${relative(dist, target)}`)
+				loops.push(`${chunkPath(caller)} → import() → ${chunkPath(target)}`)
 			}
 		}
 	}
