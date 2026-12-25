@@ -1,12 +1,13 @@
 import type { ComputedRef, Ref } from 'vue'
 import { useUi } from '@composables/base/useUi'
-import { computed, ref, useId, watch } from 'vue'
 import { toHTMLInputElement } from '@utils/dom/domUtils'
+import { computed, ref, useId, useSlots, watch } from 'vue'
 import { useFormField } from '@composables/form/useFormField'
 import { useFormDisabled } from '@composables/form/useFormContext'
 import { useFileUploadState } from '@composables/form/useFileUploadState'
 import { formatAcceptHint, formatFileSize } from '@utils/media/fileUtils'
 import { useStandardBaseComponent } from '@composables/base/useBaseComponent'
+import { getTabbableElements } from '@composables/overlay/useFocusTrap/useFocusTrap'
 import type { BaseFileUploadEmits, BaseFileUploadExpose, FileUploadProps, UploadedFile } from '../types/BaseFileUpload.types'
 
 const FILE_UPLOAD_ELEMENTS = [
@@ -79,8 +80,13 @@ function useUploadState(props: FileUploadProps, emit: BaseFileUploadEmits) {
 		getIsMultiple: () => props.isMultiple,
 		getUploader: () => props.uploader,
 		getAllowPreview: () => props.allowPreview,
+		getFiles: () => props.modelValue,
+		getValidator: () => props.validator,
 		onError: (message: string) => emit('error', message),
-		onChange: (files: File[]) => emit('change', files),
+		onChange: (files: File[]) => {
+			emit('update:modelValue', files)
+			emit('change', files)
+		},
 		onRemove: file => emit('remove', file),
 		onUploadSuccess: (file, response) => emit('upload-success', file, response),
 		onUploadError: (file, message) => emit('upload-error', file, message),
@@ -92,25 +98,56 @@ function useDropzone(
 	isDisabled: ComputedRef<boolean>,
 	fileInput: Ref<HTMLInputElement | null>,
 ) {
+	function handleZoneDragOver(): void {
+		if (isDisabled.value) return
+		state.handleDragOver()
+	}
+
+	function handleZoneDrop(e: DragEvent): void {
+		if (isDisabled.value) return
+		state.handleDrop(e)
+	}
+
 	return {
 		triggerUpload(): void {
 			if (isDisabled.value) return
 			fileInput.value?.click()
 		},
-		handleZoneDragOver(): void {
-			if (isDisabled.value) return
-			state.handleDragOver()
-		},
-		handleZoneDrop(e: DragEvent): void {
-			if (isDisabled.value) return
-			state.handleDrop(e)
-		},
+		handleZoneDragOver,
+		handleZoneDrop,
 		handleFileChange(e: Event): void {
 			const target = toHTMLInputElement(e.target)
 			if (!target || !target.files) return
 			state.addFiles(Array.from(target.files))
 			target.value = ''
 		},
+	}
+}
+
+function useControlSlot(
+	props: FileUploadProps,
+	state: ReturnType<typeof useFileUploadState>,
+	zone: Pick<ReturnType<typeof useDropzone>, 'handleZoneDragOver' | 'handleZoneDrop'>,
+) {
+	const slots = useSlots()
+	const hasControl = computed(() => Boolean(slots.control) && !props.isReadonly)
+
+	return {
+		hasControl,
+		rootDropHandlers: computed(() => {
+			if (!hasControl.value) return {}
+			return {
+				dragover: (event: DragEvent): void => {
+					event.preventDefault()
+					zone.handleZoneDragOver()
+				},
+				dragleave: state.handleDragLeave,
+				drop: (event: DragEvent): void => {
+					event.preventDefault()
+					zone.handleZoneDrop(event)
+				},
+			}
+		}),
 	}
 }
 
@@ -124,7 +161,7 @@ function useFileUploadForm(props: FileUploadProps, state: ReturnType<typeof useF
 	const formField = useFormField({
 		value: () => (state.uploadedFiles.value.length > 0 ? state.uploadedFiles.value.length : undefined),
 		error: () => props.error,
-		isRequired: () => props.isRequired === true,
+		isRequired: () => props.isRequired === true && !props.isReadonly,
 	})
 	return {
 		formField,
@@ -133,16 +170,19 @@ function useFileUploadForm(props: FileUploadProps, state: ReturnType<typeof useF
 }
 
 function exposeOf(
-	refs: { rootRef: Ref<HTMLElement | null>; dropzoneRef: Ref<HTMLElement | null> },
+	refs: { rootRef: Ref<HTMLElement | null>; dropzoneRef: Ref<HTMLElement | null>; controlRef: Ref<HTMLElement | null> },
 	formField: ReturnType<typeof useFormField>,
 	state: ReturnType<typeof useFileUploadState>,
 ): BaseFileUploadExpose {
+	const focusTarget = (): HTMLElement | null | undefined =>
+		refs.controlRef.value ? getTabbableElements(refs.controlRef.value)[0] : refs.dropzoneRef.value
+
 	return {
 		get rootRef() {
 			return refs.rootRef.value
 		},
-		focus: () => refs.dropzoneRef.value?.focus(),
-		blur: () => refs.dropzoneRef.value?.blur(),
+		focus: () => focusTarget()?.focus(),
+		blur: () => focusTarget()?.blur(),
 		validate: formField.validate,
 		reset: () => {
 			state.clear()
@@ -158,7 +198,9 @@ export function useBaseFileUpload(props: FileUploadProps, emit: BaseFileUploadEm
 	const fileInput = ref<HTMLInputElement | null>(null)
 	const rootRef = ref<HTMLElement | null>(null)
 	const dropzoneRef = ref<HTMLElement | null>(null)
+	const controlRef = ref<HTMLElement | null>(null)
 	const state = useUploadState(props, emit)
+	const dropzone = useDropzone(state, isControlDisabled, fileInput)
 	const { formField, displayErrors } = useFileUploadForm(props, state)
 	const ids = { inputId: useId(), errorsId: useId() }
 
@@ -170,6 +212,7 @@ export function useBaseFileUpload(props: FileUploadProps, emit: BaseFileUploadEm
 		fileInput,
 		rootRef,
 		dropzoneRef,
+		controlRef,
 		...ids,
 		uploadedFiles: state.uploadedFiles,
 		isDragOver: state.isDragOver,
@@ -185,7 +228,8 @@ export function useBaseFileUpload(props: FileUploadProps, emit: BaseFileUploadEm
 		formatSize: (bytes: number): string => formatFileSize(bytes),
 		fileIconName,
 		fileBadgeStatus,
-		...useDropzone(state, isControlDisabled, fileInput),
-		exposed: exposeOf({ rootRef, dropzoneRef }, formField, state),
+		...dropzone,
+		...useControlSlot(props, state, dropzone),
+		exposed: exposeOf({ rootRef, dropzoneRef, controlRef }, formField, state),
 	}
 }

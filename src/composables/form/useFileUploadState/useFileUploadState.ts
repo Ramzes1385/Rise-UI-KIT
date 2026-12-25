@@ -1,15 +1,17 @@
 /** Composable: состояние загрузки файлов — валидация, лимит, drag-and-drop, загрузка функцией приложения */
 
+import { syncFiles } from './fileUploadModel'
 import { disposeItem } from './fileUploadItems'
-import { computed, onBeforeUnmount, ref } from 'vue'
 import { createUploadTransfer } from './fileUploadTransfer'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { UploadedFile } from '@components/BaseFileUpload/types/BaseFileUpload.types'
 import { addFiles as addUploadFiles, clearFiles, removeFile, retryFile } from './fileUploadActions'
 import type { FileUploadContext, UseFileUploadStateOptions } from './types/useFileUploadState.types'
 
 /**
  * Описание: управляет списком выбранных файлов. Прогресс и статус приходят только из `getUploader` приложения:
- * без него файлы остаются выбранными (`selected`), без имитации. При размонтировании загрузки отменяются, превью освобождаются.
+ * без него файлы остаются выбранными (`selected`), без имитации. С `getFiles` список хранит приложение: выбор и удаление
+ * уходят в `onChange`, а элементы повторяют то, что оно вернуло. При размонтировании загрузки отменяются, превью освобождаются.
  */
 function useFileUploadState(options: UseFileUploadStateOptions) {
 	const uploadedFiles = ref<UploadedFile[]>([])
@@ -17,7 +19,7 @@ function useFileUploadState(options: UseFileUploadStateOptions) {
 	const internalErrors = ref<string[]>([])
 	const announcement = ref('')
 	const transfer = createUploadTransfer(options, uploadedFiles, announcement)
-	const ctx: FileUploadContext = { options, uploadedFiles, internalErrors, announcement, transfer }
+	const ctx: FileUploadContext = { options, uploadedFiles, internalErrors, announcement, transfer, chosenFiles: new Set() }
 	let isDisposed = false
 
 	const displayErrors = computed(() => internalErrors.value)
@@ -25,6 +27,14 @@ function useFileUploadState(options: UseFileUploadStateOptions) {
 	const addFiles = (files: File[]): void => {
 		if (!isDisposed) addUploadFiles(ctx, files)
 	}
+
+	watch(
+		() => options.getFiles?.()?.slice(),
+		files => {
+			if (files) syncFiles(ctx, files)
+		},
+		{ immediate: true },
+	)
 
 	onBeforeUnmount(() => {
 		isDisposed = true

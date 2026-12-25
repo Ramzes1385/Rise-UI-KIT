@@ -7,11 +7,12 @@ export const FILE_UPLOAD_VARIANTS = ['default', 'ghost', 'outline', 'shadow', 's
 
 /**
  * Части BaseFileUpload для пропа `ui` (БЭМ-элементы `.base-file-upload__<часть>`, `root` — весь компонент): label,
- * dropzone — зона выбора, icon, text, drop-text, hint; список: list, item — строка файла, preview, info, name, meta,
+ * control — обёртка слота `control`, dropzone — зона выбора, icon, text, drop-text, hint; список: list, item — строка файла, preview, info, name, meta,
  * status, file-error, progress, retry, remove; errors — список ошибок, error-item.
  */
 export const FILE_UPLOAD_PARTS = [
 	'label',
+	'control',
 	'dropzone',
 	'icon',
 	'text',
@@ -56,6 +57,12 @@ export interface FileUploaderContext {
  * отклонён — ошибка (`error`, текст — `message` ошибки, событие `upload-error`).
  */
 export type FileUploader = (file: File, context: FileUploaderContext) => Promise<unknown>
+
+/**
+ * Проверка выбора приложением: получает список, каким он станет, и возвращает текст ошибки — тогда ни один новый файл
+ * не добавляется — или `undefined`, если всё подходит.
+ */
+export type FileListValidator = (files: File[]) => string | undefined
 
 export interface UploadedFile {
 	/** Уникальный идентификатор */
@@ -105,12 +112,19 @@ export interface BaseFileUploadProps extends BaseComponentProps<
 	| 'errors'
 	| 'errorItem'
 > {
+	/**
+	 * Список файлов приложения (`v-model`): готовые файлы видны сразу со статусом `selected`, выбор и удаление приходят
+	 * в `update:modelValue`, а на экране — то, что приложение вернуло. Без пропа список хранит сам компонент
+	 */
+	modelValue?: File[]
 	/** Принимаемые типы файлов (MIME или расширения) */
 	accept?: string
 	/** Множественный выбор */
 	isMultiple?: boolean
 	/** Отключенное состояние */
 	isDisabled?: boolean
+	/** Только чтение: список файлов без зоны выбора и кнопок удаления */
+	isReadonly?: boolean
 	/** Обязательное поле: `validate()` без выбранных файлов вернёт `false` и покажет ошибку; у заголовка — звёздочка */
 	isRequired?: boolean
 	/**
@@ -118,12 +132,19 @@ export interface BaseFileUploadProps extends BaseComponentProps<
 	 * Без неё файлы только выбираются (статус `selected`) — без прогресса и «Загружено».
 	 */
 	uploader?: FileUploader
+	/**
+	 * Своя проверка выбора вместо `accept`, `maxSize` и `maxCount`: «всё или ничего» с одним текстом ошибки. `accept`
+	 * при этом остаётся подсказкой системному окну выбора. Всегда `undefined` — принимать любые файлы и проверять их у себя
+	 */
+	validator?: FileListValidator
 	/** Максимальный размер файла (МБ); `0` — без ограничения */
 	maxSize?: number
 	/** Максимальное количество файлов */
 	maxCount?: number
 	/** Заголовок */
 	label?: string
+	/** Имя поля для скринридера, когда видимого заголовка `label` нет: «Добавить файлы» */
+	ariaLabel?: string
 	/** Текст кнопки */
 	buttonText?: string
 	/**
@@ -148,6 +169,7 @@ export interface BaseFileUploadProps extends BaseComponentProps<
 }
 
 export interface BaseFileUploadEmits {
+	(event: 'update:modelValue', files: File[]): void
 	(event: 'change', files: File[]): void
 	(event: 'error', message: string): void
 	(event: 'remove', file: UploadedFile): void
@@ -155,6 +177,30 @@ export interface BaseFileUploadEmits {
 	(event: 'upload-success', file: UploadedFile, response: unknown): void
 	/** `uploader` отклонил промис; `message` — текст ошибки под файлом */
 	(event: 'upload-error', file: UploadedFile, message: string): void
+}
+
+/** Данные слота `control` */
+export interface FileUploadControlSlotProps {
+	/** Открыть системный выбор файлов */
+	open: () => void
+	/** Поле отключено пропом или формой */
+	isDisabled: boolean
+	/** Над компонентом держат файл */
+	isDragOver: boolean
+	/** id списка ошибок для `aria-describedby` своей кнопки; `undefined`, пока ошибок нет */
+	errorsId: string | undefined
+}
+
+/** Данные слота `item` */
+export interface FileUploadItemSlotProps {
+	/** Файл списка: сам `File`, имя, размер, миниатюра, статус */
+	item: UploadedFile
+	/** Номер файла в списке, с нуля */
+	index: number
+	/** Удалить файл, как кнопкой в строке */
+	remove: () => void
+	/** Удалять нельзя: поле отключено или только для чтения */
+	isDisabled: boolean
 }
 
 /** Методы, доступные через ref компонента */
@@ -166,6 +212,10 @@ export interface BaseFileUploadExpose extends FormFieldExpose {
 export interface BaseFileUploadSlots {
 	/** Кастомная зона загрузки */
 	trigger?: () => unknown
+	/** Своя кнопка выбора вместо зоны; файлы при этом можно отпускать над всем компонентом */
+	control?: (props: FileUploadControlSlotProps) => unknown
+	/** Своё содержимое строки файла: карточка, кнопки просмотра и скачивания */
+	item?: (props: FileUploadItemSlotProps) => unknown
 }
 
 export type FileUploadProps = PropsWithDefaults<

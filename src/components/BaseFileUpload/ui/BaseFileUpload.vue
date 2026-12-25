@@ -11,13 +11,16 @@
 			},
 			variantClass,
 			classes.root,
-		]">
+		]"
+		v-on="rootDropHandlers">
 		<input
+			v-if="!isReadonly"
 			:id="inputId"
 			ref="fileInput"
 			type="file"
 			class="base-file-upload__input"
 			tabindex="-1"
+			:aria-label="label ? undefined : ariaLabel"
 			:accept="accept"
 			:multiple="isMultiple"
 			:disabled="isControlDisabled"
@@ -25,6 +28,7 @@
 
 		<FormFieldLabel
 			v-if="label"
+			:tag="isReadonly ? 'span' : 'label'"
 			:for-id="inputId"
 			:label="label"
 			:is-required="isRequired"
@@ -32,9 +36,19 @@
 			:custom-class="classes.label"
 			:size-scale="sizeScale" />
 
+		<div v-if="hasControl" ref="controlRef" :class="ui('control')">
+			<slot
+				name="control"
+				:open="triggerUpload"
+				:is-disabled="isControlDisabled"
+				:is-drag-over="isDragOver"
+				:errors-id="hasError ? errorsId : undefined" />
+		</div>
 		<div
+			v-else-if="!isReadonly"
 			ref="dropzoneRef"
 			role="button"
+			:aria-label="label ? undefined : ariaLabel"
 			:tabindex="isControlDisabled ? -1 : 0"
 			:aria-disabled="isControlDisabled || undefined"
 			:aria-describedby="hasError ? errorsId : undefined"
@@ -64,73 +78,84 @@
 			@before-leave="pinLeavingItem"
 			@after-leave="releaseLeavingItem"
 			@leave-cancelled="releaseLeavingItem">
-			<li v-for="item in uploadedFiles" :key="item.id" :class="[ui('item'), `base-file-upload__item--${item.status}`, classes.item]">
-				<div :class="[ui('preview'), classes.preview]" :style="previewStyle">
-					<BaseImage
-						v-if="item.previewUrl"
-						:src="item.previewUrl"
-						:alt="item.name"
-						class="base-file-upload__preview-img"
-						:custom-class="classes.previewImg"
-						fit="cover"
-						:border-radius="0"
-						:zoom-config="previewZoom" />
-					<BaseIcon v-else :name="fileIconName(item)" class="base-file-upload__file-icon" />
-				</div>
-
-				<div :class="[ui('info'), classes.info]">
-					<BaseTooltip class="base-file-upload__name-tooltip" :text="item.name" :size-scale="sizeScale">
-						<span :class="[ui('name'), classes.name]">{{ item.name }}</span>
-					</BaseTooltip>
-					<div :class="[ui('meta'), classes.meta]">
-						<span v-if="item.extension" class="base-file-upload__ext" :class="classes.ext">
-							<BaseBadge variant="soft" status="neutral" :label="item.extension.toUpperCase()" :size-scale="sizeScale" />
-						</span>
-						<span class="base-file-upload__size" :class="classes.size">{{ formatSize(item.size) }}</span>
-						<span
-							v-if="item.status !== 'selected'"
-							:class="[ui('status'), `base-file-upload__status--${item.status}`, classes.status]">
-							<BaseBadge variant="soft" :status="fileBadgeStatus(item)" :size-scale="sizeScale">
-								<template v-if="item.status === 'done'">{{ UI_TEXT.FILE_STATUS_DONE }}</template>
-								<template v-else-if="item.status === 'uploading'">{{ item.progress }}%</template>
-								<template v-else>{{ UI_TEXT.FILE_STATUS_ERROR }}</template>
-							</BaseBadge>
-						</span>
+			<li
+				v-for="(item, index) in uploadedFiles"
+				:key="item.id"
+				:class="[ui('item'), `base-file-upload__item--${item.status}`, classes.item]">
+				<slot
+					name="item"
+					:item="item"
+					:index="index"
+					:remove="() => handleRemove(item)"
+					:is-disabled="isControlDisabled || isReadonly">
+					<div :class="[ui('preview'), classes.preview]" :style="previewStyle">
+						<BaseImage
+							v-if="item.previewUrl"
+							:src="item.previewUrl"
+							:alt="item.name"
+							class="base-file-upload__preview-img"
+							:custom-class="classes.previewImg"
+							fit="cover"
+							:border-radius="0"
+							:zoom-config="previewZoom" />
+						<BaseIcon v-else :name="fileIconName(item)" class="base-file-upload__file-icon" />
 					</div>
-					<span v-if="item.status === 'error' && item.error" :class="[ui('file-error'), classes.fileError]">{{
-						item.error
-					}}</span>
-					<BaseProgress
-						v-if="item.status === 'uploading'"
-						:value="item.progress"
-						shape="line"
-						:aria-label="item.name"
-						:size-scale="sizeScale"
-						:custom-class="classes.progress"
-						:class="ui('progress')" />
-				</div>
 
-				<BaseButton
-					v-if="item.status === 'error'"
-					variant="ghost"
-					:class="ui('retry')"
-					:custom-class="classes.retry"
-					:aria-label="formatMessage(UI_FILE_UPLOAD.RETRY, { name: item.name })"
-					:is-disabled="isControlDisabled"
-					:size-scale="sizeScale"
-					@click="handleRetry(item)">
-					<template #left><BaseIcon name="rotate-right" :size-scale="calcIconScale('sm', sizeScale)" /></template>
-				</BaseButton>
-				<BaseButton
-					variant="ghost"
-					:class="ui('remove')"
-					:custom-class="classes.remove"
-					:aria-label="formatMessage(UI_TEXT.DELETE_ITEM, { name: item.name })"
-					:is-disabled="isControlDisabled"
-					:size-scale="sizeScale"
-					@click="handleRemove(item)">
-					<template #left><BaseIcon name="close" :size-scale="calcIconScale('sm', sizeScale)" /></template>
-				</BaseButton>
+					<div :class="[ui('info'), classes.info]">
+						<BaseTooltip class="base-file-upload__name-tooltip" :text="item.name" :size-scale="sizeScale">
+							<span :class="[ui('name'), classes.name]">{{ item.name }}</span>
+						</BaseTooltip>
+						<div :class="[ui('meta'), classes.meta]">
+							<span v-if="item.extension" class="base-file-upload__ext" :class="classes.ext">
+								<BaseBadge variant="soft" status="neutral" :label="item.extension.toUpperCase()" :size-scale="sizeScale" />
+							</span>
+							<span class="base-file-upload__size" :class="classes.size">{{ formatSize(item.size) }}</span>
+							<span
+								v-if="item.status !== 'selected'"
+								:class="[ui('status'), `base-file-upload__status--${item.status}`, classes.status]">
+								<BaseBadge variant="soft" :status="fileBadgeStatus(item)" :size-scale="sizeScale">
+									<template v-if="item.status === 'done'">{{ UI_TEXT.FILE_STATUS_DONE }}</template>
+									<template v-else-if="item.status === 'uploading'">{{ item.progress }}%</template>
+									<template v-else>{{ UI_TEXT.FILE_STATUS_ERROR }}</template>
+								</BaseBadge>
+							</span>
+						</div>
+						<span v-if="item.status === 'error' && item.error" :class="[ui('file-error'), classes.fileError]">{{
+							item.error
+						}}</span>
+						<BaseProgress
+							v-if="item.status === 'uploading'"
+							:value="item.progress"
+							shape="line"
+							:aria-label="item.name"
+							:size-scale="sizeScale"
+							:custom-class="classes.progress"
+							:class="ui('progress')" />
+					</div>
+
+					<BaseButton
+						v-if="item.status === 'error' && !isReadonly"
+						variant="ghost"
+						:class="ui('retry')"
+						:custom-class="classes.retry"
+						:aria-label="formatMessage(UI_FILE_UPLOAD.RETRY, { name: item.name })"
+						:is-disabled="isControlDisabled"
+						:size-scale="sizeScale"
+						@click="handleRetry(item)">
+						<template #left><BaseIcon name="rotate-right" :size-scale="calcIconScale('sm', sizeScale)" /></template>
+					</BaseButton>
+					<BaseButton
+						v-if="!isReadonly"
+						variant="ghost"
+						:class="ui('remove')"
+						:custom-class="classes.remove"
+						:aria-label="formatMessage(UI_TEXT.DELETE_ITEM, { name: item.name })"
+						:is-disabled="isControlDisabled"
+						:size-scale="sizeScale"
+						@click="handleRemove(item)">
+						<template #left><BaseIcon name="close" :size-scale="calcIconScale('sm', sizeScale)" /></template>
+					</BaseButton>
+				</slot>
 			</li>
 		</TransitionGroup>
 
@@ -174,9 +199,11 @@ import type { BaseFileUploadEmits, BaseFileUploadProps, BaseFileUploadSlots } fr
 const props = withDefaults(
 	defineProps<BaseFileUploadProps>(),
 	kitDefaults('BaseFileUpload', {
+		modelValue: undefined,
 		accept: '',
 		isMultiple: false,
 		isDisabled: false,
+		isReadonly: false,
 		isRequired: false,
 		variant: DEFAULT_VARIANT,
 		maxSize: 5,
@@ -206,6 +233,9 @@ const {
 	fileInput,
 	rootRef,
 	dropzoneRef,
+	controlRef,
+	hasControl,
+	rootDropHandlers,
 	inputId,
 	errorsId,
 	uploadedFiles,

@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import type { FileUploader, UploadedFile } from '@components/BaseFileUpload/types/BaseFileUpload.types'
+import type { FileListValidator, FileUploader, UploadedFile } from '@components/BaseFileUpload/types/BaseFileUpload.types'
 
 export interface UseFileUploadStateOptions {
 	getMaxSize: () => number
@@ -11,6 +11,10 @@ export interface UseFileUploadStateOptions {
 	getUploader?: () => FileUploader | undefined
 	/** Миниатюры изображений (objectURL); false — без превью. Без опции превью создаются */
 	getAllowPreview?: () => boolean
+	/** Управляемый список приложения (`v-model`); `undefined` — список хранит сам composable */
+	getFiles?: () => File[] | undefined
+	/** Проверка списка приложением вместо проверок размера, типа и лимита */
+	getValidator?: () => FileListValidator | undefined
 	onError: (message: string) => void
 	onChange: (files: File[]) => void
 	onRemove: (file: UploadedFile) => void
@@ -38,6 +42,8 @@ export interface FileUploadContext {
 	/** Текст для live-региона: итог последней загрузки */
 	announcement: Ref<string>
 	transfer: FileUploadTransfer
+	/** Файлы, которые пользователь выбрал, а приложение ещё не вернуло в управляемом списке: их загрузка начнётся после этого */
+	chosenFiles: Set<File>
 }
 
 /** Внутреннее состояние загрузчика: контроллер отмены на каждую идущую загрузку */

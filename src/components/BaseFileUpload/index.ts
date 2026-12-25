@@ -5,8 +5,11 @@ export type {
 	BaseFileUploadExpose,
 	BaseFileUploadProps,
 	BaseFileUploadSlots,
+	FileListValidator,
+	FileUploadControlSlotProps,
 	FileUploader,
 	FileUploaderContext,
+	FileUploadItemSlotProps,
 	FileUploadStatus,
 	UploadedFile,
 } from './types/BaseFileUpload.types'
