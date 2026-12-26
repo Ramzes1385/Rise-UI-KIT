@@ -293,7 +293,9 @@ $dark-roles: (
 	--rise-control-line-height: var(--rise-line-height-sm);
 	--rise-control-radius: var(--rise-radius-md);
 	--rise-control-height: calc(var(--rise-control-line-height) + var(--rise-control-padding-y) * 2 + 2px);
+}
 
+@mixin surface-tokens {
 	// Фон поля и цвет поверхности под содержимым (кольца-разделители аватаров и бегунков) — по умолчанию для страницы;
 	// контейнеры переопределяют их на обёртке содержимого (`tonal-surface`, `raised-fields`, `floating-surface`)
 	--rise-field-bg: var(--rise-bg-elevated);
@@ -579,6 +581,11 @@ $dark-roles: (
 [data-theme='system'] {
 	@include derived-tokens;
 	@include legacy-aliases;
+}
+
+// Без веса (`:where`): панель и окно несут `data-theme` сами и на том же элементе ставят свой фон полей (`tonal-surface`)
+:where(:root, [data-theme='light'], [data-theme='dark'], [data-theme='system']) {
+	@include surface-tokens;
 }
 
 @media (prefers-reduced-motion: reduce) {

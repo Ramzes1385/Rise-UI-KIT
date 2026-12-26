@@ -16,6 +16,8 @@ const BASE_SELECTOR = ':root'
 const LIGHT_SELECTOR = ':root, [data-theme=light], [data-theme=system]'
 const DARK_SELECTOR = '[data-theme=dark]'
 const DERIVED_SELECTOR = ':root, [data-theme=light], [data-theme=dark], [data-theme=system]'
+/** Фон полей и поверхностей: то же место, но без веса — панель с `data-theme` ставит свой */
+const SURFACE_SELECTOR = `:where(${DERIVED_SELECTOR})`
 const TOKEN_PREFIX = '--rise-'
 
 function stripComments(css: string): string {
@@ -81,7 +83,7 @@ export function readTokenDeclarations(scssPath: string): TokenDeclarations {
 		base: collect(rules, BASE_SELECTOR),
 		light: collect(rules, LIGHT_SELECTOR),
 		dark: collect(rules, DARK_SELECTOR),
-		derived: collect(rules, DERIVED_SELECTOR),
+		derived: new Map([...collect(rules, DERIVED_SELECTOR), ...collect(rules, SURFACE_SELECTOR)]),
 	}
 	for (const [block, map] of Object.entries(declarations)) {
 		if (map.size === 0) throw new Error(`В ${scssPath} не найден блок токенов «${block}»: селекторы в _tokens.scss изменились`)
