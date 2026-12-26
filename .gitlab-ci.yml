@@ -1,0 +1,273 @@
+# CI Rise UI Kit на своём GitLab (раннер pet-runner: docker, одна джоба за раз, до 3 CPU / 3 ГБ, не дольше 1 ч на джобу).
+# Перенос всех проверок из .github/workflows/ci.yml плюс дополнительные (раздел «Расширенные проверки»).
+# Публикации, релиза и деплоя здесь нет: они делаются только по отдельному указанию владельца.
+
+workflow:
+  name: '$CI_COMMIT_REF_NAME · $CI_COMMIT_TITLE'
+  auto_cancel:
+    on_new_commit: interruptible
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Для ветки с открытым MR пайплайн идёт по MR, второй не нужен
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+      when: never
+
+# Один образ на все джобы: в нём Node и Chromium той же версии Playwright, что в package-lock (1.60.0).
+# Раннер один, образ скачивается один раз и дальше берётся из кеша docker.
+image: mcr.microsoft.com/playwright:v1.60.0-noble
+
+variables:
+  HUSKY: '0'
+  npm_config_cache: '$CI_PROJECT_DIR/.npm'
+  npm_config_fund: 'false'
+  npm_config_audit: 'false'
+  FORCE_COLOR: '1'
+  # Куча Node под лимит контейнера 3 ГБ: сама Node берёт ~1,5 ГБ, и vue-tsc на ней падает
+  NODE_OPTIONS: '--max-old-space-size=2816'
+  # Покрытие всего кита: объединение зон npm-скриптов test:*:coverage. Общие пороги выключены (у части прогона покрытие
+  # заведомо неполное) — пороги зон проверяет scripts/check-coverage-zones.mjs на слитом отчёте
+  VITEST_COVERAGE: >-
+    --coverage
+    --coverage.reporter=json
+    --coverage.thresholds.lines=0
+    --coverage.thresholds.functions=0
+    --coverage.thresholds.branches=0
+    --coverage.thresholds.statements=0
+    --coverage.include=src/utils/**/*.ts
+    --coverage.include=src/composables/**/*.ts
+    --coverage.include=src/components/**/*.vue
+    --coverage.include=src/components/**/model/**/*.ts
+    --coverage.include=src/components/BaseConfirm/useConfirm.ts
+  # Полная сверка (RTL всех историй, автоимпорт с Nuxt, длинный фаззинг): плановый пайплайн или переменная FULL_CHECKS=1
+  FULL_CHECKS: '0'
+
+stages:
+  - install
+  - check
+  - test
+  - build
+  - browser
+  - extended
+
+default:
+  interruptible: true
+  retry:
+    max: 1
+    when: [runner_system_failure, stuck_or_timeout_failure, scheduler_failure, api_failure]
+  cache:
+    - key:
+        files: [package-lock.json]
+      paths: [node_modules/]
+      policy: pull
+  before_script:
+    - node -v && npm -v
+
+.full-checks:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $FULL_CHECKS == "1"
+
+# ─── Установка ────────────────────────────────────────────────────────────────
+install:
+  stage: install
+  cache:
+    - key:
+        files: [package-lock.json]
+      paths: [node_modules/]
+      policy: pull-push
+    - key: npm-cache
+      paths: [.npm/]
+  script:
+    # Ключ кеша — хеш package-lock.json: если node_modules пришёл из кеша, он совпадает с локфайлом, npm ci не нужен
+    - if [ -d node_modules/.bin ]; then echo "node_modules из кеша"; else npm ci --prefer-offline; fi
+
+# ─── Линтеры и типы (GitHub: lint-and-types, часть 1) ───────────────────────
+lint:
+  stage: check
+  needs: [install]
+  script:
+    - npm run lint
+    - npm run lint:styles
+    - npm run lint:unused
+    - npm run format:check
+    # В папке src не больше 7 файлов; корень компонента сбрасывает --custom-*
+    - npm run test:folders
+    - npm run test:custom-color
+
+typecheck:
+  stage: check
+  needs: [install]
+  script:
+    # vue-tsc -b: исходники вместе с тестами и stories и конфиги сборки
+    - npm run typecheck
+
+# ─── Ворота качества историй (GitHub: quality-gates) ─────────────────────────
+quality-gates:
+  stage: check
+  needs: [install]
+  script:
+    - node scripts/check-stories-coverage.mjs
+    - node scripts/check-a11y-coverage.mjs
+    - npm run test:l10n
+    - npm run test:slot-docs
+    # «Show code» — точный код превью
+    - npm run test:story-source
+    # Пары «текст/фон» токенов обеих тем — не ниже WCAG AA (на GitHub шло после stories-run, браузер не нужен)
+    - npm run test:contrast
+
+# ─── Unit и интеграционные с покрытием 100 % (GitHub: unit-tests) ──────────
+# На GitHub — три полных прогона (components, composables, utils). Здесь — один прогон по 4 частям (каждая < 1 ч,
+# раннер держит джобу не дольше часа) и слияние покрытия; пороги зон те же — scripts/check-coverage-zones.mjs.
+# --maxWorkers=3: os.availableParallelism() в контейнере видит все 64 ядра хоста, а не 3 выделенных.
+unit:
+  stage: test
+  needs: [install]
+  parallel: 4
+  timeout: 1h
+  script:
+    - npx vitest run --config build/tests/vitest.config.ts --project unit-integration --maxWorkers=3 --shard=$CI_NODE_INDEX/$CI_NODE_TOTAL --reporter=blob $VITEST_COVERAGE
+  artifacts:
+    when: always
+    expire_in: 1 day
+    paths: [.vitest-reports/]
+
+unit-coverage:
+  stage: test
+  needs: [install, unit]
+  timeout: 30m
+  script:
+    # Общий отчёт: все тесты из частей, junit для MR и coverage/coverage-final.json; общих порогов нет — их проверяет скрипт ниже
+    - npx vitest run --config build/tests/vitest.config.ts --merge-reports --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml $VITEST_COVERAGE --coverage.reporter=text-summary
+    - npm run test:coverage:zones
+  artifacts:
+    when: always
+    expire_in: 14 days
+    reports:
+      junit: reports/junit.xml
+    paths: [coverage/coverage-final.json]
+
+# Кодмод перехода 1.x → 2.0 (bin/migrate): фикстуры, идемпотентность, покрытие 100 %
+codemod:
+  stage: test
+  needs: [install]
+  script:
+    - npm run test:codemod
+
+# ─── Сборка пакета и проверки поверх неё (GitHub: lint-and-types, часть 2) ──
+build-lib:
+  stage: build
+  needs: [install]
+  timeout: 1h
+  script:
+    - npm run build
+    # Состав npm-пакета без повторной сборки
+    - npm pack --dry-run
+    # В dist/styles.css нет стилей плеера, в dist/media.css есть и нет токенов кита
+    - npm run test:css-split
+    # Подпути: exports совпадают со списком компонентов, приложение из tarball берёт один компонент.
+    # Chromium в образе есть, поэтому — со сверкой снимков root-select / subpath-select (на GitHub шло с --no-screenshot)
+    - npm run test:subpaths
+    # Вес компонентов (без docs/reference/SIZES.md сверка пропускается: docs/ хранится локально)
+    - npm run test:sizes
+    # Храповики: gzip-бюджет входов dist, исключения покрытия и предупреждения ESLint — не больше базы
+    - npm run test:ratchets
+  artifacts:
+    expire_in: 1 day
+    paths: [dist/]
+
+build-storybook:
+  stage: build
+  needs: [install]
+  timeout: 1h
+  script:
+    - npm run build-storybook
+  artifacts:
+    expire_in: 1 day
+    paths: [storybook-static/]
+
+# ─── Проверки в браузере на собранном Storybook ─────────────────────────────
+.serve-storybook: &serve-storybook
+  - node scripts/serve-storybook-static.mjs > /tmp/storybook-serve.log 2>&1 &
+  - for i in $(seq 1 60); do node -e "fetch('http://localhost:6006').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break; sleep 1; done
+
+# Каждая история в светлой и тёмной теме на 375 и 1280 px: рендер, play, axe, без внешних запросов и горизонтальной прокрутки
+stories-run:
+  stage: browser
+  needs: [install, build-storybook]
+  timeout: 1h
+  script:
+    - *serve-storybook
+    - npm run test:stories -- --widths=375,1280 --concurrency=2 --report=test-results/stories-report.json
+  artifacts:
+    when: on_failure
+    expire_in: 14 days
+    paths: [test-results/stories-report.json]
+
+e2e:
+  stage: browser
+  needs: [install, build-storybook]
+  timeout: 1h
+  script:
+    # Playwright сам поднимает scripts/serve-storybook-static.mjs на собранном Storybook.
+    # Эталоны снимков хранятся только у владельца (tests/ не в git): без них сверка скриншотов пропускается.
+    - npm run test:e2e
+    - |
+      if [ -d tests/visual-snapshots ]; then
+        npm run test:visual
+      else
+        echo "Нет tests/visual-snapshots — эталоны снимков хранятся локально, сверка скриншотов пропущена"
+      fi
+  artifacts:
+    when: on_failure
+    expire_in: 14 days
+    paths: [test-results/]
+
+# ─── Расширенные проверки (новые, на GitHub их не было) ─────────────────────
+# Кодмод на деле: приложение «1.x» переводится на 2.0 из tarball, затем vue-tsc и vite build приложения
+codemod-app:
+  stage: extended
+  needs: [install, build-lib]
+  script:
+    - npm run test:codemod-app
+
+# Фаззинг XSS (sanitizeHtml, BaseMarkdown…): в test:unit мало итераций, здесь — 5000 базовых
+fuzz:
+  stage: extended
+  needs: [install]
+  timeout: 1h
+  script:
+    - npm run test:fuzz
+
+# RTL всех историй (ltr/rtl × 1280/375): долго, поэтому — по расписанию или с FULL_CHECKS=1
+rtl:
+  extends: .full-checks
+  stage: extended
+  needs: [install, build-storybook]
+  timeout: 1h
+  script:
+    - *serve-storybook
+    - npm run test:rtl -- --concurrency=2 --report=test-results/rtl-report.json
+  artifacts:
+    when: on_failure
+    expire_in: 14 days
+    paths: [test-results/rtl-report.json]
+
+# Автоимпорт на деле: Vite + unplugin-vue-components и Nuxt из tarball (ставит пакеты из npm во временную папку)
+autoimport:
+  extends: .full-checks
+  stage: extended
+  needs: [install, build-lib]
+  timeout: 1h
+  script:
+    - npm run test:autoimport
+
+# Длинный фаззинг: 50 000 итераций
+fuzz-long:
+  extends: .full-checks
+  stage: extended
+  needs: [install]
+  timeout: 1h
+  script:
+    - npm run test:fuzz -- --iterations=50000
