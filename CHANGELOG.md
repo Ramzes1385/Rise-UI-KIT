@@ -1,3 +1,13 @@
+## [2.0.0](https://github.com/Ramzes1385/Rise-UI-KIT/compare/v1.3.0...v2.0.0) (2026-12-26)
+
+### ⚠ BREAKING CHANGES
+
+* версия 2.0 — новый стиль, компоненты по подпутям, карты процессов и роадмапы в 2D и 3D (#4)
+
+### Features
+
+* версия 2.0 — новый стиль, компоненты по подпутям, карты процессов и роадмапы в 2D и 3D ([#4](https://github.com/Ramzes1385/Rise-UI-KIT/issues/4)) ([9c97c72](https://github.com/Ramzes1385/Rise-UI-KIT/commit/9c97c72ba67857fd5b0489b33f33481b90dc47ff))
+
 ## [1.3.0](https://github.com/Ramzes1385/Rise-UI-KIT/compare/v1.2.5...v1.3.0) (2026-06-21)
 
 ### Features
