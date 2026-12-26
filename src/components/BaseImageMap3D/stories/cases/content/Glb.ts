@@ -7,6 +7,8 @@ import { storySource, tabTo, useStorySetup } from '@/stories/helpers'
 
 const MODELS = { active: 'active' } as const
 
+const RESOURCE_BUFFER_SIZE = 2000
+
 const template = `
 	<div class="story-medium">
 		<BaseImageMap3D v-bind="args" v-model:active="active" />
@@ -28,6 +30,7 @@ export const Glb: StoryObj<typeof meta> = {
 			}),
 		},
 	},
+	beforeEach: () => performance.setResourceTimingBufferSize(RESOURCE_BUFFER_SIZE),
 	args: { data: MALL_FLOOR_MODEL, active: 'f1-shop-2' },
 	render: args => ({
 		components: { BaseImageMap3D },

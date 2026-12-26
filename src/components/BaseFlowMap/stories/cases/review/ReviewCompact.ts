@@ -3,7 +3,7 @@ import type meta from '../../BaseFlowMap.stories'
 import type { StoryObj } from '@storybook/vue3-vite'
 import BaseFlowMap from '../../../ui/BaseFlowMap.vue'
 import { reviewArgs, reviewModels } from '../../reviewShared'
-import { storySource, useStorySetup } from '@/stories/helpers'
+import { STORY_WAIT_TIMEOUT, storySource, useStorySetup } from '@/stories/helpers'
 
 const template = `
 	<div style="width: 375px; max-width: 100%">
@@ -36,7 +36,8 @@ export const ReviewCompact: StoryObj<typeof meta> = {
 		const tab = await canvas.findByRole('tab', { name: /Предложения/ })
 		const area = canvasElement.querySelector('.base-flow-map__viewport')!.getBoundingClientRect()
 		await expect(tab.getBoundingClientRect().top).toBeGreaterThanOrEqual(area.bottom - 1)
-		const filters = canvas.getByRole('toolbar', { name: 'Фильтры правок' }).getBoundingClientRect()
+		const toolbar = await canvas.findByRole('toolbar', { name: 'Фильтры правок' }, { timeout: STORY_WAIT_TIMEOUT })
+		const filters = toolbar.getBoundingClientRect()
 		const legend = canvas.getByRole('list', { name: 'Легенда правок' }).getBoundingClientRect()
 		await expect(legend.top).toBeGreaterThanOrEqual(filters.bottom - 1)
 		await userEvent.click(await canvas.findByRole('tab', { name: /Комментарии/ }))
