@@ -265,6 +265,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseImageMapEditor.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseText } from '@components/BaseText'

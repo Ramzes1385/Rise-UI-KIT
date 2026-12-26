@@ -179,6 +179,9 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseAnimation/styles/BaseAnimation.style.scss'
 import '../styles/BaseFileUpload.style.scss'
 import { formatMessage } from '@/locales/state'
 import { BaseIcon } from '@components/BaseIcon'

@@ -129,6 +129,7 @@
 <script setup lang="ts">
 import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '@components/BaseLink/styles/BaseLink.style.scss'
+import '@components/BaseBadge/styles/BaseBadge.style.scss'
 import '../styles/BaseMegaMenu.style.scss'
 import MegaMenuPanel from './MegaMenuPanel.vue'
 import { BaseIcon } from '@components/BaseIcon'

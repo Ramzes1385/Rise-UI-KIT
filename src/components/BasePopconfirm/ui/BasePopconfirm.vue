@@ -56,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BasePopconfirm.style.scss'
 import { UI_TEXT } from '@/locales/messages'
 import { BaseIcon } from '@components/BaseIcon'

@@ -87,6 +87,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../styles/BaseFlowMap.style.scss'
 import { defineAsyncComponent } from 'vue'
 import FlowCanvas from './canvas/FlowCanvas.vue'

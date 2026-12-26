@@ -32,6 +32,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseLink/styles/BaseLink.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseMenu.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseLink } from '@components/BaseLink'

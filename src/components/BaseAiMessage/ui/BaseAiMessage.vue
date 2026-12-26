@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../styles/BaseAiMessage.style.scss'
 import { UI_AI } from '@/locales/messages'
 import { BaseIcon } from '@components/BaseIcon'

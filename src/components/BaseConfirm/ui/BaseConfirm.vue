@@ -37,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseModal/styles/BaseModal.style.scss'
 import '../styles/BaseConfirm.style.scss'
 import { UI_TEXT } from '@/locales/messages'
 import { BaseModal } from '@components/BaseModal'

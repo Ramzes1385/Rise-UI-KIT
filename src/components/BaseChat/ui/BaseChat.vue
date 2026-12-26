@@ -170,6 +170,12 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseModal/styles/BaseModal.style.scss'
+import '@components/BaseImage/styles/BaseImage.style.scss'
+import '@components/BasePopover/styles/BasePopover.style.scss'
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseEmojiPicker/styles/BaseEmojiPicker.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseChat.style.scss'
 import { ChatInput } from './ChatInput'
 import { ChatHeader } from './ChatHeader'

@@ -274,6 +274,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
 import '../styles/BaseEventCalendar.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseButton } from '@components/BaseButton'

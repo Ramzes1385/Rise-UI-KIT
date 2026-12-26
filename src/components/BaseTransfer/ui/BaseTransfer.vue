@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts" generic="T extends ListItem">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseTransfer.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseList } from '@components/BaseList'

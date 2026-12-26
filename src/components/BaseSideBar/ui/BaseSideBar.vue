@@ -88,6 +88,10 @@
 
 <script setup lang="ts">
 import '@components/BaseLink/styles/BaseLink.style.scss'
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseDropdownMenu/styles/BaseDropdownMenu.style.scss'
+import '@components/BaseBadge/styles/BaseBadge.style.scss'
 import '../styles/BaseSideBar.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseButton } from '@components/BaseButton'

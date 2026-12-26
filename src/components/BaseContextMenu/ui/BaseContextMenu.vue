@@ -34,6 +34,7 @@
 <script setup lang="ts">
 import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseLink/styles/BaseLink.style.scss'
 import '@components/BaseDropdownMenu/styles/BaseDropdownMenu.style.scss'
 import '../styles/BaseContextMenu.style.scss'
 import { UI_ARIA } from '@/locales/messages'

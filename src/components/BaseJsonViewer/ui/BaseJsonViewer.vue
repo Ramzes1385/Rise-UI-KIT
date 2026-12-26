@@ -31,6 +31,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseTree/styles/BaseTree.style.scss'
 import '../styles/BaseJsonViewer.style.scss'
 import { BaseTree } from '@components/BaseTree'
 import { UI_JSON_VIEWER } from '@/locales/messages'

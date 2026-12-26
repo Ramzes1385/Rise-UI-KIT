@@ -198,6 +198,10 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseLink/styles/BaseLink.style.scss'
+import '@components/BaseDropdownMenu/styles/BaseDropdownMenu.style.scss'
 import '../styles/BaseTable.style.scss'
 import { BaseButton } from '@components/BaseButton'
 import { BaseLoader } from '@components/BaseLoader'

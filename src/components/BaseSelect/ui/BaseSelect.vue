@@ -157,6 +157,9 @@
 
 <script setup lang="ts">
 import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseFormField/styles/BaseFormField.style.scss'
+import '@components/BaseBadge/styles/BaseBadge.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseSelect.style.scss'
 import { formatMessage } from '@/locales'
 import { UI_ARIA } from '@/locales/messages'

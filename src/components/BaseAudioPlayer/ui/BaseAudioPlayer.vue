@@ -163,6 +163,9 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseButton/styles/BaseButton.style.scss'
+import '@components/BaseWaveform/styles/BaseWaveform.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseAudioPlayer.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseInput } from '@components/BaseInput'

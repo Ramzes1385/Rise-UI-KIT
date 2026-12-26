@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import './ChatPinnedPanel.style.scss'
 import { formatMessage } from '@/locales/state'
 import { BaseIcon } from '@components/BaseIcon'

@@ -202,6 +202,13 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseLink/styles/BaseLink.style.scss'
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseDropdownMenu/styles/BaseDropdownMenu.style.scss'
+import '@components/BaseSeparator/styles/BaseSeparator.style.scss'
+import '@components/BaseLoader/styles/BaseLoader.style.scss'
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../styles/BaseMediaPlayer.style.scss'
 import '../styles/MediaOverlays.style.scss'
 import '../styles/MediaPanels.style.scss'

@@ -111,6 +111,8 @@
 
 <script setup lang="ts">
 import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseFormField/styles/BaseFormField.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseCascader.style.scss'
 import { UI_TEXT } from '@/locales/messages'
 import { formatMessage } from '@/locales/state'

@@ -119,6 +119,7 @@
 
 <script setup lang="ts">
 import '@components/BaseAvatar/styles/BaseAvatar.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/ChatMessageList.style.scss'
 import ChatMessageItem from './ChatMessage.vue'
 import { BaseIcon } from '@components/BaseIcon'

@@ -244,6 +244,9 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseImageMap/styles/BaseImageMap.style.scss'
 import '../styles/BaseImageMap3D.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseModal } from '@components/BaseModal'

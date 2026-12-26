@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BasePhoneInput.style.scss'
 import { BaseInput } from '@components/BaseInput'
 import PhoneCountrySelect from './PhoneCountrySelect.vue'

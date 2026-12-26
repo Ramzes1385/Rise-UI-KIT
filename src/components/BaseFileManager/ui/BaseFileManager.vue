@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../styles/BaseFileManager.style.scss'
 import { BaseTree } from '@components/BaseTree'
 import FileManagerList from './FileManagerList.vue'

@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseBadge/styles/BaseBadge.style.scss'
 import '../styles/BaseInputTags.style.scss'
 import { UI_ARIA } from '@/locales/messages'
 import { formatMessage } from '@/locales/state'

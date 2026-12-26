@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
 import '../styles/BaseMention.style.scss'
 import { UI_MENTION } from '@/locales/messages'
 import { BaseAvatar } from '@components/BaseAvatar'

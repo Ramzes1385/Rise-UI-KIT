@@ -244,6 +244,9 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseModal/styles/BaseModal.style.scss'
+import '@components/BaseImage/styles/BaseImage.style.scss'
 import './ChatSlideover.style.scss'
 import { formatMessage } from '@/locales/state'
 import { BaseIcon } from '@components/BaseIcon'

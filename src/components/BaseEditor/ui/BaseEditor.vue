@@ -195,6 +195,10 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseFormField/styles/BaseFormField.style.scss'
+import '@components/BasePopover/styles/BasePopover.style.scss'
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
 import '../styles/BaseEditor.style.scss'
 import { UI_EDITOR } from '@/locales/messages'
 import { BaseInput } from '@components/BaseInput'

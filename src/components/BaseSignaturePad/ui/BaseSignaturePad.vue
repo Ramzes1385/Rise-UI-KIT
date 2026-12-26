@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
 import '../styles/BaseSignaturePad.style.scss'
 import { BaseButton } from '@components/BaseButton'
 import { UI_SIGNATURE_PAD } from '@/locales/messages'

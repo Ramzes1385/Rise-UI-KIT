@@ -205,6 +205,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../../styles/MediaControls.style.scss'
 import '../../styles/MediaMenus.style.scss'
 import MediaIcon from './MediaIcon.vue'

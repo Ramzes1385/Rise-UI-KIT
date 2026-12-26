@@ -128,6 +128,7 @@
 
 <script setup lang="ts">
 import '@components/BaseIcon/styles/BaseIcon.style.scss'
+import '@components/BaseModal/styles/BaseModal.style.scss'
 import '@components/BaseImage/styles/BaseImage.style.scss'
 import '../styles/BaseSearch.style.scss'
 import BaseSearchInput from './BaseSearchInput.vue'

@@ -70,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseModal/styles/BaseModal.style.scss'
 import '../styles/BaseImage.style.scss'
 import { UI_TEXT } from '@/locales/messages'
 import BaseImageZoom from './BaseImageZoom.vue'

@@ -37,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseTree.style.scss'
 import BaseTreeNode from './BaseTreeNode.vue'
 import { useBaseTreeChildren } from '../model/useBaseTreeChildren'

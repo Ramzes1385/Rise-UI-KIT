@@ -181,6 +181,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../styles/BaseFlowMap3D.style.scss'
 import { defineAsyncComponent } from 'vue'
 import { BaseButton } from '@components/BaseButton'

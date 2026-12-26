@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
 import '../styles/BaseCardInput.style.scss'
 import { UI_CARD } from '@/locales/messages'
 import { BaseInput } from '@components/BaseInput'

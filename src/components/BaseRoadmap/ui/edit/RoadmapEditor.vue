@@ -67,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseToolbar/styles/BaseToolbar.style.scss'
 import '../../styles/_roadmap-edit.scss'
 import RoadmapPalette from './RoadmapPalette.vue'
 import { BaseEmpty } from '@components/BaseEmpty'

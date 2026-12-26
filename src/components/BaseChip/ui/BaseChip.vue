@@ -17,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseBadge/styles/BaseBadge.style.scss'
 import '../styles/BaseChip.style.scss'
 import { BaseBadge } from '@components/BaseBadge'
 import { useBaseChip } from '../model/useBaseChip'

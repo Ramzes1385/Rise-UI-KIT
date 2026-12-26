@@ -84,6 +84,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseModal/styles/BaseModal.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseCommandPalette.style.scss'
 import { BaseKbd } from '@components/BaseKbd'
 import { BaseIcon } from '@components/BaseIcon'

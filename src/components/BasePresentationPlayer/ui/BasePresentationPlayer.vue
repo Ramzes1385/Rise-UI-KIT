@@ -265,12 +265,13 @@
 </template>
 
 <script setup lang="ts">
-import '../styles/BasePresentationPlayer.style.scss'
 import '@components/BaseMediaPlayer/styles/BaseMediaPlayer.style.scss'
 import '@components/BaseMediaPlayer/styles/MediaControls.style.scss'
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '@components/BaseMediaPlayer/styles/MediaMenus.style.scss'
 import '@components/BaseMediaPlayer/styles/MediaOverlays.style.scss'
 import '@components/BaseMediaPlayer/styles/MediaPanels.style.scss'
+import '../styles/BasePresentationPlayer.style.scss'
 import { BaseButton } from '@components/BaseButton'
 import { kitDefaults } from '@composables/base/useDefaults'
 import PresentationCaptions from './PresentationCaptions.vue'

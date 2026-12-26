@@ -161,6 +161,9 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseSegmented/styles/BaseSegmented.style.scss'
+import '@components/BaseFormField/styles/BaseFormField.style.scss'
+import '@components/BaseIcon/styles/BaseIcon.style.scss'
 import '../styles/BaseRoadmap.style.scss'
 import { defineAsyncComponent } from 'vue'
 import { UI_ROADMAP } from '@/locales/messages'

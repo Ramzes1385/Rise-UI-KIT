@@ -248,6 +248,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseDropdown/styles/BaseDropdown.style.scss'
+import '@components/BaseText/styles/BaseText.style.scss'
 import '../styles/BaseImageMap.style.scss'
 import ImageMapCard from './ImageMapCard.vue'
 import { BaseIcon } from '@components/BaseIcon'

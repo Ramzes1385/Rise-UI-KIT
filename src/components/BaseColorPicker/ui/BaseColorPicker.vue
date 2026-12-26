@@ -173,6 +173,9 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseFormField/styles/BaseFormField.style.scss'
+import '@components/BaseInput/styles/BaseInput.style.scss'
 import '../styles/BaseColorPicker.style.scss'
 import { BaseIcon } from '@components/BaseIcon'
 import { BaseInput } from '@components/BaseInput'

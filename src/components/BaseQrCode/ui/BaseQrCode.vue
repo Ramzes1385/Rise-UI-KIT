@@ -41,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseButton/styles/BaseButton.style.scss'
 import '../styles/BaseQrCode.style.scss'
 import { UI_QR_CODE } from '@/locales/messages'
 import { BaseButton } from '@components/BaseButton'

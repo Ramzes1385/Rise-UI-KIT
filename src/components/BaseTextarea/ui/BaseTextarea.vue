@@ -51,6 +51,8 @@
 </template>
 
 <script setup lang="ts">
+import '@components/BaseText/styles/BaseText.style.scss'
+import '@components/BaseFormField/styles/BaseFormField.style.scss'
 import '../styles/BaseTextarea.style.scss'
 import { useBaseTextarea } from '../model/useBaseTextarea'
 import { kitDefaults } from '@composables/base/useDefaults'
