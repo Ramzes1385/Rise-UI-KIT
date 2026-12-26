@@ -1,30 +1,27 @@
-import { computed, nextTick, ref } from 'vue'
-import { cardElement, dropPlace } from '../board/kanbanDom'
+import { useKanbanFocus } from './useKanbanFocus'
+import { useKanbanDragColumn } from './useKanbanDragColumn'
 import { resolveArrowKey } from '@utils/dom/directionUtils'
-import { useSortable } from '@composables/interaction/useSortable'
+import { hasLink, isModifiedClick } from '../card/kanbanLink'
+import { cardElement, dropPlace, outsideColumnId } from '../board/kanbanDom'
+import { useSortable, type SortablePoint } from '@composables/interaction/useSortable'
 import type { KanbanBoardContext, KanbanCard, KanbanPlace } from '../../types/BaseKanban.types'
 import { columnCards, focusTarget, isSamePlace, locateCard, moveCard, stepPlace } from '../board/kanbanCards'
 
 const IDLE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', ' ', 'Enter'])
 
-function useKanbanFocus(context: KanbanBoardContext) {
-	const activeId = ref<string | null>(null)
-	return {
-		focusCard(cardId: string): void {
-			activeId.value = cardId
-			nextTick(() => cardElement(context.rootRef.value, cardId)?.focus())
-		},
-		handleCardFocus(card: KanbanCard): void {
-			activeId.value = card.id
-		},
-		activeId: computed(() => {
-			const reachable = context.columns.value.flatMap(column => columnCards(context.cards.value, column.id))
-			return reachable.find(card => card.id === activeId.value)?.id ?? reachable[0]?.id
-		}),
-	}
+const TOUCH_DELAY = 250
+
+function outsidePlace(context: KanbanBoardContext, point: SortablePoint, cardId: string): KanbanPlace | null {
+	const column = context.props.columns.find(item => item.id === outsideColumnId(point))
+	if (!column) return null
+	const place = locateCard(context.cards.value, cardId)
+	return place?.columnId === column.id ? place : { columnId: column.id, index: columnCards(context.cards.value, column.id).length }
 }
 
-function kanbanSortable(context: KanbanBoardContext, focusCard: (cardId: string) => void) {
+function kanbanSortable(
+	context: KanbanBoardContext,
+	actions: { focusItem: (cardId: string) => void; onHold: (card: KanbanCard, point: SortablePoint) => void },
+) {
 	return useSortable<KanbanCard, KanbanPlace>({
 		rootRef: context.rootRef,
 		itemId: card => card.id,
@@ -32,7 +29,8 @@ function kanbanSortable(context: KanbanBoardContext, focusCard: (cardId: string)
 		locate: cardId => locateCard(context.cards.value, cardId),
 		isSamePlace,
 		stepPlace: (cardId, key) => stepPlace(context.cards.value, context.columns.value, { cardId, key }),
-		dropPlace: (point, cardId) => dropPlace(context.rootRef.value as HTMLElement, point, cardId),
+		dropPlace: (point, cardId) =>
+			outsidePlace(context, point, cardId) ?? dropPlace(context.rootRef.value as HTMLElement, point, cardId),
 		itemElement: cardId => cardElement(context.rootRef.value, cardId),
 		onStart: () => {
 			context.draft.value = [...context.cards.value]
@@ -43,14 +41,17 @@ function kanbanSortable(context: KanbanBoardContext, focusCard: (cardId: string)
 		onDrop: (move, done) => context.finish({ cardId: move.id, origin: move.origin }, done),
 		onCancel: (cardId, done) => context.cancel(cardId, done),
 		onAnnounce: (message, cardId) => context.announce(message, cardId),
-		focusItem: focusCard,
 		settlingClass: 'base-kanban__ghost--settling',
+		touchDelay: TOUCH_DELAY,
+		hasEdgeScroll: true,
+		...actions,
 	})
 }
 
-export function useKanbanSortable(context: KanbanBoardContext) {
+export function useKanbanSortable(context: KanbanBoardContext, onHold: (card: KanbanCard, point: SortablePoint) => void) {
 	const focus = useKanbanFocus(context)
-	const sortable = kanbanSortable(context, focus.focusCard)
+	const sortable = kanbanSortable(context, { focusItem: focus.focusCard, onHold })
+	useKanbanDragColumn(context, sortable)
 	const handleIdle = (event: KeyboardEvent, card: KanbanCard): void => {
 		const isAction = event.key === ' ' || event.key === 'Enter'
 		const target = isAction
@@ -67,11 +68,19 @@ export function useKanbanSortable(context: KanbanBoardContext) {
 		isPlaceholder: (card: KanbanCard): boolean => sortable.drag.value?.item.id === card.id,
 		handleCardKeydown(event: KeyboardEvent, card: KanbanCard): void {
 			if (event.isComposing || sortable.handleGrabbedKeydown(event) || !IDLE_KEYS.has(event.key)) return
+			sortable.consumeClick()
+			if (event.key === 'Enter' && hasLink(card)) return
 			event.preventDefault()
 			handleIdle(event, card)
 		},
-		handleCardClick(card: KanbanCard): void {
-			if (!sortable.consumeClick() && !context.props.isDisabled) context.emit('open', card)
+		guardCardClick(event: MouseEvent): void {
+			if (!sortable.consumeClick()) return
+			event.preventDefault()
+			event.stopPropagation()
+		},
+		handleCardClick(event: MouseEvent, card: KanbanCard): void {
+			if (context.props.isDisabled || (hasLink(card) && isModifiedClick(event))) return
+			context.emit('open', card)
 		},
 	}
 }

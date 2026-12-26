@@ -4,30 +4,40 @@ import { UI_KANBAN, UI_PLURAL } from '@/locales/messages'
 import { formatMessage, pluralize } from '@/locales/state'
 import type { KanbanBoardContext, KanbanColumn, KanbanColumnView } from '../../types/BaseKanban.types'
 
-function countText(column: KanbanColumn, sizes: { shown: number; total: number }): string {
-	if (sizes.shown !== sizes.total) return formatMessage(UI_KANBAN.FILTERED, sizes)
+function columnSizes(column: KanbanColumn, context: KanbanBoardContext) {
+	const { filter } = context.props
+	const loaded = columnCards(context.full.value, column.id)
+	const hidden = filter ? loaded.filter(card => !filter(card)).length : 0
+	const shown = columnCards(context.cards.value, column.id).length
+	const moved = shown + hidden - loaded.length
+	return { shown, total: (column.count ?? loaded.length) + moved, isFiltered: hidden > 0 }
+}
+
+function countText(column: KanbanColumn, sizes: ReturnType<typeof columnSizes>): string {
+	if (sizes.isFiltered) return formatMessage(UI_KANBAN.FILTERED, { shown: sizes.shown, total: sizes.total })
 	return column.limit === undefined ? String(sizes.total) : `${sizes.total} / ${column.limit}`
 }
 
 function columnView(column: KanbanColumn, context: KanbanBoardContext): KanbanColumnView {
-	const own = columnCards(context.cards.value, column.id)
-	const total = columnCards(context.full.value, column.id).length
-	const hasLimit = column.limit !== undefined
-	const isOverLimit = hasLimit && total > (column.limit as number)
-	const limitText = hasLimit ? formatMessage(isOverLimit ? UI_KANBAN.OVER_LIMIT : UI_KANBAN.LIMIT, { limit: column.limit as number }) : ''
+	const sizes = columnSizes(column, context)
+	const { limit } = column
+	const isOverLimit = limit !== undefined && sizes.total > limit
+	const limitText = limit === undefined ? '' : formatMessage(isOverLimit ? UI_KANBAN.OVER_LIMIT : UI_KANBAN.LIMIT, { limit })
+	const size = pluralize(UI_PLURAL.CARDS, sizes.isFiltered ? sizes.shown : sizes.total)
 	return {
 		column,
-		cards: own,
+		cards: columnCards(context.cards.value, column.id),
 		isOverLimit,
 		isCollapsed: context.collapsed.value.includes(column.id),
-		label: [column.title, pluralize(UI_PLURAL.CARDS, own.length), limitText].filter(Boolean).join(', '),
-		count: countText(column, { shown: own.length, total }),
-		emptyText: total ? UI_KANBAN.EMPTY_FILTERED : UI_KANBAN.EMPTY,
+		label: [column.title, size, limitText].filter(Boolean).join(', '),
+		count: countText(column, sizes),
+		emptyText: sizes.total ? UI_KANBAN.EMPTY_FILTERED : UI_KANBAN.EMPTY,
 	}
 }
 
 export function useKanbanColumns(context: KanbanBoardContext) {
 	return {
+		headingTag: computed(() => (context.props.headingLevel ? `h${context.props.headingLevel}` : 'span')),
 		columnsView: computed(() => context.props.columns.map(column => columnView(column, context))),
 		collapseLabel: (view: KanbanColumnView): string =>
 			formatMessage(view.isCollapsed ? UI_KANBAN.EXPAND : UI_KANBAN.COLLAPSE, { column: view.column.title }),

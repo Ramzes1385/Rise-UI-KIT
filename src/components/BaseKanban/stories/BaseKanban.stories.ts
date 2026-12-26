@@ -17,11 +17,16 @@ export default meta
 
 export const Default = cases.Default
 export const MouseDrag = cases.MouseDrag
+export const TouchDrag = cases.TouchDrag
+export const OutsideDrop = cases.OutsideDrop
 export const WipLimits = cases.WipLimits
 export const CustomCard = cases.CustomCard
+export const CardLinks = cases.CardLinks
+export const ColumnHeader = cases.ColumnHeader
 export const ContextMenu = cases.ContextMenu
 export const FullBoard = cases.FullBoard
 export const Disabled = cases.Disabled
+export const Wrapped = cases.Wrapped
 export const Variants = cases.Variants
 export const Sizes = cases.Sizes
 export const CustomColor = cases.CustomColor

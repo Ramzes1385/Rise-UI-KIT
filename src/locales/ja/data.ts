@@ -44,6 +44,7 @@ export const jaData = {
 		BLOCKED: 'カード「{card}」は「{column}」に置けません',
 		MENU: 'カードの操作',
 		OPEN: '開く',
+		OPEN_NEW_TAB: '新しいタブで開く',
 		MOVE_TO: '移動先',
 		MOVE_TOP: '先頭へ移動',
 		MOVE_BOTTOM: '末尾へ移動',

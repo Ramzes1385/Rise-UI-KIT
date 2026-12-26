@@ -2,6 +2,7 @@ import { computed, useId } from 'vue'
 import { useUi } from '@composables/base/useUi'
 import { useKanbanMenu } from './board/useKanbanMenu'
 import { cardSummary, toDay } from './card/kanbanCardMeta'
+import { useKanbanOpening } from './card/useKanbanOpening'
 import { useKanbanEditing } from './edit/useKanbanEditing'
 import { useKanbanMotion } from './motion/useKanbanMotion'
 import { useKanbanColumns } from './board/useKanbanColumns'
@@ -27,9 +28,13 @@ function useKanbanCardText(props: BaseKanbanProps, hintId: string) {
 export function useBaseKanban(props: BaseKanbanProps, emit: BaseKanbanEmits) {
 	const context = useKanbanContext(props, emit)
 	const hintId = `rise-kanban-${useId()}-hint`
-	const sortable = useKanbanSortable(context)
 	const editing = useKanbanEditing(context)
-	const menu = useKanbanMenu(context, editing)
+	const sortable = useKanbanSortable(context, (card, point) => menu.openCardMenu(card, point))
+	const opening = useKanbanOpening(context, {
+		isGrabbed: card => card.id === sortable.grabbedId.value,
+		consumeClick: sortable.consumeClick,
+	})
+	const menu = useKanbanMenu(context, { ...editing, ...opening })
 	return {
 		...useStandardBaseComponent('base-kanban', props, ['root', 'column', 'card']),
 		ui: useUi(props, 'base-kanban'),
@@ -37,6 +42,8 @@ export function useBaseKanban(props: BaseKanbanProps, emit: BaseKanbanEmits) {
 		...sortable,
 		...editing,
 		...useKanbanColumns(context),
+		cardRoot: opening.cardRoot,
+		contextMenuRef: menu.contextMenuRef,
 		menuItems: menu.menuItems,
 		handleBoardContextMenu: menu.handleBoardContextMenu,
 		handleCardKeydown(event: KeyboardEvent, card: KanbanCard): void {

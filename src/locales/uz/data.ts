@@ -44,6 +44,7 @@ export const uzData = {
 		BLOCKED: '«{card}» kartochkasini «{column}» ustuniga qoʻyib boʻlmaydi',
 		MENU: 'Kartochka bilan amallar',
 		OPEN: 'Ochish',
+		OPEN_NEW_TAB: 'Yangi varaqda ochish',
 		MOVE_TO: 'Koʻchirish:',
 		MOVE_TOP: 'Ustun boshiga',
 		MOVE_BOTTOM: 'Ustun oxiriga',

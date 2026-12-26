@@ -23,6 +23,12 @@
 		scroll-snap-type: none;
 	}
 
+	&--wrapped &__board {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(#{sz(ct(kanban, column-min-width, 272px))}, 100%), 1fr));
+		overflow-x: visible;
+	}
+
 	&__column {
 		display: flex;
 		flex: 0 1 sz(272px);
@@ -50,6 +56,9 @@
 	&__title {
 		flex: 1 1 auto;
 		min-width: 0;
+		margin: 0;
+		font-size: inherit;
+		line-height: inherit;
 		font-weight: ct(kanban, header-font-weight, var(--rise-font-weight-semibold));
 		@include custom-text(color, ct(kanban, header-text, var(--rise-text-highlighted)));
 		@include truncate;
@@ -207,7 +216,9 @@
 		color: var(--rise-text);
 		box-shadow: ct(kanban, card-shadow, none);
 		text-align: start;
+		text-decoration: none;
 		user-select: none;
+		-webkit-touch-callout: none;
 	}
 
 	&__card {

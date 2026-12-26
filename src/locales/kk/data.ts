@@ -44,6 +44,7 @@ export const kkData = {
 		BLOCKED: '«{card}» карточкасын «{column}» бағанына қоюға болмайды',
 		MENU: 'Карточкамен әрекеттер',
 		OPEN: 'Ашу',
+		OPEN_NEW_TAB: 'Жаңа қойындыда ашу',
 		MOVE_TO: 'Мынаған жылжыту',
 		MOVE_TOP: 'Баған басына',
 		MOVE_BOTTOM: 'Баған соңына',

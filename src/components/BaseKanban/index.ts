@@ -1,4 +1,4 @@
-export { KANBAN_LABEL_COLORS, KANBAN_PARTS, KANBAN_PRIORITIES, KANBAN_VARIANTS } from './types/BaseKanban.types'
+export { KANBAN_HEADING_LEVELS, KANBAN_LABEL_COLORS, KANBAN_PARTS, KANBAN_PRIORITIES, KANBAN_VARIANTS } from './types/BaseKanban.types'
 export type {
 	BaseKanbanEmits,
 	BaseKanbanPart,
@@ -7,6 +7,7 @@ export type {
 	KanbanAssignee,
 	KanbanCard,
 	KanbanColumn,
+	KanbanHeadingLevel,
 	KanbanLabel,
 	KanbanLabelColor,
 	KanbanMove,

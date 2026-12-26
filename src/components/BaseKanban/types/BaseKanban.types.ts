@@ -1,6 +1,8 @@
 import type { UiProp } from '@composables/base/useUi'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
+import type { SortableSource } from '@composables/interaction/useSortable'
 import type { BaseComponentProps } from '@composables/base/useBaseComponent'
+import type { LinkTo, ResolvedLink } from '@composables/interaction/useLink'
 import type { DropdownMenuItem } from '@components/BaseDropdownMenu/types/BaseDropdownMenu.types'
 
 /**
@@ -44,6 +46,12 @@ export const KANBAN_PARTS = [
 /** Часть доски для пропа `ui` */
 export type BaseKanbanPart = (typeof KANBAN_PARTS)[number]
 
+/** Уровни заголовка для названия колонки */
+export const KANBAN_HEADING_LEVELS = [2, 3, 4, 5, 6] as const
+
+/** Уровень заголовка для названия колонки */
+export type KanbanHeadingLevel = (typeof KANBAN_HEADING_LEVELS)[number]
+
 /** Приоритеты задачи, как в Jira: от самого низкого к самому высокому */
 export const KANBAN_PRIORITIES = ['lowest', 'low', 'medium', 'high', 'highest'] as const
 
@@ -79,6 +87,11 @@ export interface KanbanColumn {
 	isDone?: boolean
 	/** Цвет колонки: точка у заголовка и полоса сверху */
 	color?: string
+	/**
+	 * Сколько карточек в колонке на самом деле, если загружены не все: «Готово · 40» при трёх показанных.
+	 * После перемещения, добавления и удаления число обновляет приложение. По умолчанию — число карточек колонки
+	 */
+	count?: number
 }
 
 /**
@@ -104,7 +117,17 @@ export interface KanbanCard {
 	estimate?: string | number
 	coverColor?: string
 	coverImage?: string
+	/**
+	 * Маршрут карточки: карточка становится ссылкой — открывается в новой вкладке, адрес копируется.
+	 * Рендерит компонент ссылок приложения (RouterLink), как у BaseLink
+	 */
+	to?: LinkTo
+	/** Адрес карточки вне приложения: обычная ссылка `<a href>` */
+	href?: string
 }
+
+/** Корень карточки: кнопка (`div role="button"`) или ссылка с адресом */
+export type KanbanCardRoot = Pick<ResolvedLink, 'is' | 'attrs'>
 
 /** Срок карточки: завершена, просрочен, сегодня, завтра или позже */
 export type KanbanDueStatus = 'done' | 'overdue' | 'today' | 'tomorrow' | 'later'
@@ -175,6 +198,13 @@ export interface BaseKanbanProps extends BaseComponentProps<(typeof KANBAN_VARIA
 	isCollapsible?: boolean
 	/** Свёрнутые колонки (`v-model:collapsed-columns`): узкая полоса с названием и счётчиком */
 	collapsedColumns?: readonly string[]
+	/** Название колонки — заголовок этого уровня (`<h3>` при `3`). По умолчанию — обычный текст */
+	headingLevel?: KanbanHeadingLevel
+	/**
+	 * Колонки, которым не хватило ширины, переходят в следующий ряд. По умолчанию доска прокручивается вбок.
+	 * Наименьшая ширина колонки — токен `--rise-kanban-column-min-width` (272px)
+	 */
+	isWrapped?: boolean
 	/** Id новой карточки; по умолчанию — `card-` и метка времени */
 	createCardId?: () => string
 	/** Только просмотр: карточки не перетаскиваются, не открываются, меню карточки не показывается */
@@ -193,11 +223,11 @@ export interface BaseKanbanProps extends BaseComponentProps<(typeof KANBAN_VARIA
  * События компонента BaseKanban
  */
 export interface BaseKanbanEmits {
-	/** Новый порядок карточек после перемещения мышью или с клавиатуры */
+	/** Новый порядок карточек после перемещения указателем или с клавиатуры */
 	(event: 'update:cards', cards: KanbanCard[]): void
 	/** Карточка перемещена: откуда и куда */
 	(event: 'move', move: KanbanMove): void
-	/** Карточку открыли: клик без перетаскивания или Enter */
+	/** Карточку открыли: клик без перетаскивания или Enter. У карточки-ссылки приходит вместе с переходом, но не при открытии в новой вкладке */
 	(event: 'open', card: KanbanCard): void
 	/** Добавлена карточка («Добавить карточку» при `is-editable`) */
 	(event: 'create', card: KanbanCard): void
@@ -207,13 +237,18 @@ export interface BaseKanbanEmits {
 	(event: 'delete', card: KanbanCard): void
 	/** Колонку свернули или развернули */
 	(event: 'update:collapsedColumns', ids: string[]): void
+	/**
+	 * Карточку несут, и она оказалась над колонкой; `null` — перенос закончен. Нужно, когда колонки переключает
+	 * приложение: подсветить кнопку колонки (`data-kanban-drop`) или показать колонку, куда карточку ведут с клавиатуры
+	 */
+	(event: 'drag-column', columnId: string | null, source: SortableSource): void
 }
 
 /**
  * Слоты компонента BaseKanban
  */
 export interface BaseKanbanSlots {
-	/** Содержимое карточки вместо названия, описания и меток; без кнопок и ссылок внутри — карточка сама кнопка */
+	/** Содержимое карточки вместо названия, описания и меток; без кнопок и ссылок внутри — карточка сама кнопка или ссылка */
 	card?: (props: { card: KanbanCard; isDragging: boolean }) => unknown
 	/** Низ колонки: например, сумма оценок или ссылка «Все задачи» */
 	'column-footer'?: (props: { column: KanbanColumn; cards: KanbanCard[] }) => unknown
@@ -240,8 +275,10 @@ export interface KanbanBoardContext {
 	moveTo: (cardId: string, place: KanbanPlace) => void
 }
 
-/** Действия редактирования, которые меню карточки вызывает при `is-editable` */
-export interface KanbanMenuEdit {
+/** Действия меню карточки: открыть, открыть в новой вкладке (у карточки-ссылки), при `is-editable` — переименовать и удалить */
+export interface KanbanMenuActions {
+	openCard: (card: KanbanCard) => void
+	openNewTab: (card: KanbanCard) => void
 	startRename: (card: KanbanCard) => void
 	deleteCard: (card: KanbanCard) => void
 }
