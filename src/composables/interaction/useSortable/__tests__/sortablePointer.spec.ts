@@ -138,6 +138,7 @@ describe('useSortable: мышь', () => {
 	it('посадка без settlingClass класс не ставит', async () => {
 		motion(false)
 		const target = document.createElement('div')
+		target.getBoundingClientRect = () => rect([5, 100, 200, 40])
 		const { options, sortable } = startDrag({ itemElement: () => target })
 		const ghost = document.createElement('div')
 		ghost.animate = vi.fn(() => ({}) as Animation)

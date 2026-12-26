@@ -1,4 +1,4 @@
-/** Composable: перестановка элементов мышью и с клавиатуры (WCAG 2.5.7) с объявлениями и анимацией */
+/** Composable: перестановка элементов указателем и с клавиатуры (WCAG 2.5.7) с объявлениями и анимацией */
 
 import { useSortableFlip } from './sortableFlip'
 import { useSortablePointer } from './sortablePointer'
@@ -7,7 +7,8 @@ import { useSortableKeyboard } from './sortableKeyboard'
 import type { UseSortableOptions, UseSortableReturn } from './types/useSortable.types'
 
 /**
- * Перестановка элементов: мышью (порог 5 px, «призрак» под курсором, Escape отменяет) и с клавиатуры
+ * Перестановка элементов: мышью и пером (порог 5 px, «призрак» под указателем, Escape отменяет), пальцем после
+ * удержания (`touchDelay`), с прокруткой у края (`hasEdgeScroll`) и с клавиатуры
  * (пробел берёт, стрелки двигают, пробел или Enter кладут, Escape отменяет) — альтернатива перетаскиванию по WCAG 2.5.7.
  * Каждый шаг объявляется через `onAnnounce`. Место (`TPlace`) и черновик порядка ведёт вызывающий код.
  *
