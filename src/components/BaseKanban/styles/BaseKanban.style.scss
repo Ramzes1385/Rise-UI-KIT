@@ -263,6 +263,7 @@
 		top: 0;
 		inset-inline-start: 0;
 		z-index: var(--rise-z-overlay);
+		--kanban-card-bg: var(--rise-surface-raised);
 		box-sizing: border-box;
 		@include text-size(sm);
 		pointer-events: none;
