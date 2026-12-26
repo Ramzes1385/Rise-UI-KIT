@@ -134,7 +134,8 @@ jobs:
   stories-run:
     name: Stories Run (render, play, axe, page width)
     needs: storybook-build
-    runs-on: ubuntu-latest
+    # Не ubuntu-latest: это уже Ubuntu 26.04, а Playwright 1.60 ставит Chromium только до 24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -214,7 +215,8 @@ jobs:
   e2e-and-visual:
     name: E2E & Visual Regression
     needs: storybook-build
-    runs-on: ubuntu-latest
+    # Не ubuntu-latest: это уже Ubuntu 26.04, а Playwright 1.60 ставит Chromium только до 24.04
+    runs-on: ubuntu-24.04
     # contents: write нужен только шагу auto-commit обновлённых baseline (он запускается лишь по метке, см. ниже)
     permissions:
       contents: write
