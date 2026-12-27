@@ -13,7 +13,7 @@ export interface SortableMove<TPlace> {
 	origin: TPlace
 }
 
-/** Перетаскивание мышью: элемент, точка захвата внутри него и ширина для «призрака» под курсором */
+/** Перетаскивание указателем: элемент, точка захвата внутри него и ширина для «призрака» под указателем */
 export interface SortableDrag<TItem> {
 	item: TItem
 	x: number
@@ -23,21 +23,50 @@ export interface SortableDrag<TItem> {
 	width: number
 }
 
-/** Нажатие, с которого может начаться перетаскивание: элемент, точка и DOM-элемент под ним */
-export interface SortablePress<TItem> {
+/** Нажатие, с которого может начаться перетаскивание: элемент, откуда его берут, точка, DOM-элемент под ней и указатель */
+export interface SortablePress<TItem, TPlace> {
 	item: TItem
+	origin: TPlace
 	x: number
 	y: number
 	element: HTMLElement
+	pointerId: number
+	/** Палец: перетаскивание начинается после удержания, а не после сдвига */
+	isTouch: boolean
+	/** Указатель уходил от точки нажатия дальше порога */
+	isMoved: boolean
+}
+
+/** Куда садится «призрак»: элемент на новом месте, класс на время посадки и признак «уменьшить движение» */
+export interface SortableGhostTarget {
+	element: HTMLElement | null
+	className?: string
+	isReducedMotion: boolean
+}
+
+/** Удержание пальцем: `isEnabled` — перетаскивание пальцем включено (`touchDelay` задан) */
+export interface UseSortableTouchOptions {
+	rootRef: Ref<HTMLElement | null>
+	isEnabled: boolean
+}
+
+/** Удержание пальцем до начала перетаскивания */
+export interface SortableTouch {
+	/** Ждать `delay` мс и вызвать `lift`; с этого момента и до отпускания палец не прокручивает страницу */
+	hold: (element: HTMLElement, delay: number, lift: () => void) => void
+	/** Палец ушёл или отпущен раньше срока: не начинать */
+	cancelHold: () => void
+	/** Снять все обработчики касания */
+	release: () => void
 }
 
 /** Обработчики окна на время перетаскивания */
 export interface SortableWindowHandlers {
 	move: (event: PointerEvent) => void
-	up: () => void
+	up: (event: PointerEvent) => void
 	key: (event: KeyboardEvent) => void
 	/** Браузер отменил указатель (`pointercancel`): перенос отменяется, как по Escape */
-	cancel: () => void
+	cancel: (event: PointerEvent) => void
 }
 
 /** Что объявить скринридеру во время перестановки с клавиатуры: элемент взят или сдвинут на шаг */
@@ -109,6 +138,15 @@ export interface UseSortableOptions<TItem, TPlace> {
 	onAnnounce: (message: SortableAnnouncement, id: string) => void
 	/** Перевести фокус на элемент (после шага, отмены и броска) */
 	focusItem: (id: string) => void
+	/**
+	 * Перетаскивание пальцем: сколько мс держать элемент, прежде чем он поднимется. До этого палец прокручивает страницу.
+	 * Без опции касание не перехватывается
+	 */
+	touchDelay?: number
+	/** Палец подержал элемент и отпустил, не сдвинув: перенос отменён, самое время показать меню элемента */
+	onHold?: (item: TItem, point: SortablePoint) => void
+	/** Прокручивать окно и прокручиваемых предков элемента, пока указатель у их края */
+	hasEdgeScroll?: boolean
 	/** Клавиши шага, по умолчанию стрелки, Home и End */
 	moveKeys?: readonly string[]
 	/** Класс «призрака» на время посадки на место (например, чтобы выпрямить наклон) */
@@ -121,17 +159,17 @@ export interface UseSortableOptions<TItem, TPlace> {
 export interface UseSortableReturn<TItem> {
 	/** Id элемента, взятого с клавиатуры, или `null` */
 	grabbedId: ComputedRef<string | null>
-	/** Перетаскивание мышью или `null` */
+	/** Перетаскивание указателем или `null` */
 	drag: ShallowRef<SortableDrag<TItem> | null>
-	/** Ref на «призрак» под курсором: к нему плавно возвращается элемент после броска */
+	/** Ref на «призрак» под указателем: к нему плавно возвращается элемент после броска */
 	ghostRef: Ref<HTMLElement | null>
-	/** Стиль «призрака»: ширина и положение под курсором */
+	/** Стиль «призрака»: ширина и положение под указателем */
 	ghostStyle: ComputedRef<Record<string, string>>
 	/** Взять элемент с клавиатуры */
 	grab: (item: TItem) => void
 	/** Клавиша, пока элемент взят: стрелки — шаг, пробел и Enter — положить, Escape — отменить, Tab — отменить и уйти. `true` — элемент взят и клавиша обработана им */
 	handleGrabbedKeydown: (event: KeyboardEvent) => boolean
-	/** Нажатие мыши на элементе: перетаскивание начнётся после сдвига на 5 px */
+	/** Нажатие на элементе: мышью и пером перетаскивание начнётся после сдвига на 5 px, пальцем — после удержания `touchDelay` */
 	handlePointerDown: (event: PointerEvent, item: TItem) => void
 	/** Клик сразу после перетаскивания — не клик: `true`, если его надо пропустить */
 	consumeClick: () => boolean

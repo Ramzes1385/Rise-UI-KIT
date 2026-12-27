@@ -44,6 +44,7 @@ export const zhData = {
 		BLOCKED: '卡片“{card}”不能放入“{column}”',
 		MENU: '卡片操作',
 		OPEN: '打开',
+		OPEN_NEW_TAB: '在新标签页中打开',
 		MOVE_TO: '移动到',
 		MOVE_TOP: '移到顶部',
 		MOVE_BOTTOM: '移到底部',

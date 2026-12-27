@@ -44,6 +44,7 @@ export const enData = {
 		BLOCKED: 'Card “{card}” cannot be dropped in “{column}”',
 		MENU: 'Card actions',
 		OPEN: 'Open',
+		OPEN_NEW_TAB: 'Open in new tab',
 		MOVE_TO: 'Move to',
 		MOVE_TOP: 'Move to top',
 		MOVE_BOTTOM: 'Move to bottom',

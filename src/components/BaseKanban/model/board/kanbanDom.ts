@@ -1,4 +1,5 @@
 import type { KanbanPlace } from '../../types/BaseKanban.types'
+import type { SortablePoint } from '@composables/interaction/useSortable'
 
 const DATA_SELECTORS = { cardId: '[data-card-id]', columnId: '[data-column-id]' }
 
@@ -12,13 +13,18 @@ export const cardElement = (root: HTMLElement | null, cardId: string): HTMLEleme
 export const columnPart = (root: HTMLElement | null, columnId: string, selector: string): HTMLElement | null =>
 	dataElement(root, 'columnId', columnId)?.querySelector<HTMLElement>(selector) ?? null
 
-const isInside = (element: HTMLElement, x: number): boolean => {
-	const rect = element.getBoundingClientRect()
-	return x >= rect.left && x <= rect.right
+const distanceY = (rect: DOMRect, y: number): number => Math.max(rect.top - y, y - rect.bottom, 0)
+
+function columnAt(root: HTMLElement, point: SortablePoint): HTMLElement | null {
+	const columns = [...root.querySelectorAll<HTMLElement>(DATA_SELECTORS.columnId)]
+		.map(element => ({ element, rect: element.getBoundingClientRect() }))
+		.filter(({ rect }) => rect.width > 0 && point.x >= rect.left && point.x <= rect.right)
+	columns.sort((left, right) => distanceY(left.rect, point.y) - distanceY(right.rect, point.y))
+	return columns[0]?.element ?? null
 }
 
-export function dropPlace(root: HTMLElement, point: { x: number; y: number }, cardId: string): KanbanPlace | null {
-	const column = [...root.querySelectorAll<HTMLElement>('[data-column-id]')].find(element => isInside(element, point.x))
+export function dropPlace(root: HTMLElement, point: SortablePoint, cardId: string): KanbanPlace | null {
+	const column = columnAt(root, point)
 	if (!column) return null
 	const cards = [...column.querySelectorAll<HTMLElement>('[data-card-id]')].filter(element => element.dataset.cardId !== cardId)
 	const index = cards.findIndex(element => {
@@ -27,3 +33,6 @@ export function dropPlace(root: HTMLElement, point: { x: number; y: number }, ca
 	})
 	return { columnId: column.dataset.columnId as string, index: index < 0 ? cards.length : index }
 }
+
+export const outsideColumnId = (point: SortablePoint): string | undefined =>
+	document.elementFromPoint?.(point.x, point.y)?.closest<HTMLElement>('[data-kanban-drop]')?.dataset.kanbanDrop

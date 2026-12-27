@@ -1,8 +1,11 @@
 import { computed, ref } from 'vue'
+import { hasLink } from '../card/kanbanLink'
 import { UI_KANBAN } from '@/locales/messages'
+import type { BaseContextMenu } from '@components/BaseContextMenu'
 import { columnCards, isSamePlace, locateCard } from './kanbanCards'
+import type { SortablePoint } from '@composables/interaction/useSortable'
 import type { DropdownMenuItem } from '@components/BaseDropdownMenu/types/BaseDropdownMenu.types'
-import type { KanbanBoardContext, KanbanCard, KanbanMenuEdit, KanbanPlace } from '../../types/BaseKanban.types'
+import type { KanbanBoardContext, KanbanCard, KanbanMenuActions, KanbanPlace } from '../../types/BaseKanban.types'
 
 const isMenuKey = (event: KeyboardEvent): boolean => event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)
 
@@ -16,7 +19,7 @@ function moveItem(context: KanbanBoardContext, card: KanbanCard, target: { place
 	}
 }
 
-function cardMenu(context: KanbanBoardContext, card: KanbanCard, edit: KanbanMenuEdit): DropdownMenuItem[][] {
+function cardMenu(context: KanbanBoardContext, card: KanbanCard, actions: KanbanMenuActions): DropdownMenuItem[][] {
 	const place = locateCard(context.cards.value, card.id) as KanbanPlace
 	const size = columnCards(context.cards.value, place.columnId).length
 	const others = context.props.columns.filter(column => column.id !== place.columnId)
@@ -27,11 +30,13 @@ function cardMenu(context: KanbanBoardContext, card: KanbanCard, edit: KanbanMen
 		}),
 	)
 	const isEditable = Boolean(context.props.isEditable)
-	const rename = isEditable ? [{ label: UI_KANBAN.RENAME, onSelect: () => edit.startRename(card) }] : []
-	const remove = isEditable ? [{ label: UI_KANBAN.DELETE, isDanger: true, onSelect: () => edit.deleteCard(card) }] : []
+	const rename = isEditable ? [{ label: UI_KANBAN.RENAME, onSelect: () => actions.startRename(card) }] : []
+	const remove = isEditable ? [{ label: UI_KANBAN.DELETE, isDanger: true, onSelect: () => actions.deleteCard(card) }] : []
+	const newTab = hasLink(card) ? [{ label: UI_KANBAN.OPEN_NEW_TAB, onSelect: () => actions.openNewTab(card) }] : []
 	const groups: DropdownMenuItem[][] = [
 		[
-			{ label: UI_KANBAN.OPEN, onSelect: () => context.emit('open', card) },
+			{ label: UI_KANBAN.OPEN, onSelect: () => actions.openCard(card) },
+			...newTab,
 			...rename,
 			{ label: UI_KANBAN.MOVE_TO, isDisabled: others.length === 0, children: columnsMenu },
 		],
@@ -45,11 +50,17 @@ function cardMenu(context: KanbanBoardContext, card: KanbanCard, edit: KanbanMen
 	return groups.filter(group => group.length > 0)
 }
 
-export function useKanbanMenu(context: KanbanBoardContext, edit: KanbanMenuEdit) {
+export function useKanbanMenu(context: KanbanBoardContext, actions: KanbanMenuActions) {
 	const menuCardId = ref<string | null>(null)
+	const contextMenuRef = ref<InstanceType<typeof BaseContextMenu> | null>(null)
 	const menuCard = computed(() => context.cards.value.find(card => card.id === menuCardId.value) ?? null)
 	return {
-		menuItems: computed(() => (menuCard.value ? cardMenu(context, menuCard.value, edit) : [])),
+		contextMenuRef,
+		openCardMenu(card: KanbanCard, point: SortablePoint): void {
+			menuCardId.value = card.id
+			contextMenuRef.value?.openAt(point.x, point.y)
+		},
+		menuItems: computed(() => (menuCard.value ? cardMenu(context, menuCard.value, actions) : [])),
 		handleBoardContextMenu(event: MouseEvent): void {
 			const element = (event.target as Element).closest<HTMLElement>('[data-card-id]')
 			if (element) menuCardId.value = element.dataset.cardId as string

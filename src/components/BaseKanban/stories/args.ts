@@ -10,6 +10,7 @@ export const args = {
 	today: STORY_TODAY,
 	isEditable: false,
 	isCollapsible: false,
+	isWrapped: false,
 	isDisabled: false,
 	variant: 'default',
 	sizeScale: 100,
@@ -18,4 +19,5 @@ export const args = {
 	onCreate: fn(),
 	onRename: fn(),
 	onDelete: fn(),
+	'onDrag-column': fn(),
 } satisfies Meta<typeof BaseKanban>['args']

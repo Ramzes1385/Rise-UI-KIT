@@ -61,6 +61,7 @@ export const ruKanban = {
 	BLOCKED: 'Карточку «{card}» нельзя положить в «{column}»',
 	MENU: 'Действия с карточкой',
 	OPEN: 'Открыть',
+	OPEN_NEW_TAB: 'Открыть в новой вкладке',
 	MOVE_TO: 'Переместить в',
 	MOVE_TOP: 'В начало колонки',
 	MOVE_BOTTOM: 'В конец колонки',

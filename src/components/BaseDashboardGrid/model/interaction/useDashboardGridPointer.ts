@@ -1,7 +1,8 @@
 import { shallowRef, type ComputedRef } from 'vue'
-import { useDashboardGridAutoScroll } from './useDashboardGridAutoScroll'
+import { useEdgeScroll } from '@composables/interaction/useEdgeScroll'
 import { moveItem, resizeItem, layoutsEqual } from '../layout/dashboardLayout'
 import { cellAt, draggedRect, itemRect, sizeAt } from '../layout/dashboardGeometry'
+import type { EdgeScrollDelta, EdgeScrollPoint } from '@composables/interaction/useEdgeScroll'
 import type {
 	DashboardChangeAction,
 	DashboardDragRect,
@@ -10,8 +11,6 @@ import type {
 	DashboardLayoutItem,
 	DashboardPointerDrag,
 	DashboardRect,
-	DashboardScrollDelta,
-	DashboardScrollPoint,
 } from '../../types/BaseDashboardGrid.types'
 
 const DRAG_THRESHOLD = 3
@@ -48,8 +47,8 @@ function previewLayout(drag: DashboardPointerDrag, rect: DashboardRect, state: D
 function useDragPreview(state: DashboardGridState, sign: ComputedRef<number>) {
 	const dragRect = shallowRef<DashboardDragRect | null>(null)
 	let drag: DashboardPointerDrag | null = null
-	let point: DashboardScrollPoint = { x: 0, y: 0 }
-	let scrolled: DashboardScrollDelta = { dx: 0, dy: 0 }
+	let point: EdgeScrollPoint = { x: 0, y: 0 }
+	let scrolled: EdgeScrollDelta = { dx: 0, dy: 0 }
 	let isMoved = false
 
 	function update(current: DashboardPointerDrag): void {
@@ -64,23 +63,23 @@ function useDragPreview(state: DashboardGridState, sign: ComputedRef<number>) {
 		get current(): DashboardPointerDrag | null {
 			return drag
 		},
-		reachesThreshold(next: DashboardScrollPoint): boolean {
+		reachesThreshold(next: EdgeScrollPoint): boolean {
 			const current = drag as DashboardPointerDrag
 			isMoved ||= Math.hypot(next.x - current.startX, next.y - current.startY) >= DRAG_THRESHOLD
 			return isMoved
 		},
-		begin(next: DashboardPointerDrag, start: DashboardScrollPoint, item: DashboardLayoutItem): void {
+		begin(next: DashboardPointerDrag, start: EdgeScrollPoint, item: DashboardLayoutItem): void {
 			drag = next
 			isMoved = false
 			point = start
 			scrolled = { dx: 0, dy: 0 }
 			dragRect.value = { id: item.id, rect: itemRect(item, state.metrics.value) }
 		},
-		move(next: DashboardScrollPoint): void {
+		move(next: EdgeScrollPoint): void {
 			point = next
 			update(drag as DashboardPointerDrag)
 		},
-		scroll(delta: DashboardScrollDelta): void {
+		scroll(delta: EdgeScrollDelta): void {
 			scrolled = { dx: scrolled.dx + delta.dx, dy: scrolled.dy + delta.dy }
 			update(drag as DashboardPointerDrag)
 		},
@@ -93,10 +92,10 @@ function useDragPreview(state: DashboardGridState, sign: ComputedRef<number>) {
 
 export function useDashboardGridPointer(state: DashboardGridState, sign: ComputedRef<number>) {
 	const preview = useDragPreview(state, sign)
-	const autoScroll = useDashboardGridAutoScroll(preview.scroll)
+	const edgeScroll = useEdgeScroll(preview.scroll)
 
 	function reset(): void {
-		autoScroll.stop()
+		edgeScroll.stop()
 		preview.end()
 		state.draft.value = null
 	}
@@ -118,15 +117,15 @@ export function useDashboardGridPointer(state: DashboardGridState, sign: Compute
 			if (!isOwnEvent(event)) return
 			const point = { x: event.clientX, y: event.clientY }
 			if (!preview.reachesThreshold(point)) return
-			if (!autoScroll.isRunning) autoScroll.start(state.rootRef.value, point)
-			autoScroll.move(point)
+			if (!edgeScroll.isRunning) edgeScroll.start(() => state.rootRef.value, point)
+			edgeScroll.move(point)
 			preview.move(point)
 		},
 		handlePointerUp(event: PointerEvent): void {
 			if (!isOwnEvent(event)) return
 			const { id, mode, base } = preview.current as DashboardPointerDrag
 			const next = state.draft.value
-			autoScroll.stop()
+			edgeScroll.stop()
 			preview.end()
 			if (next && !layoutsEqual(next, base)) state.commit(next, id, mode)
 			else state.draft.value = null

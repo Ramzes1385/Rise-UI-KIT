@@ -1,4 +1,4 @@
-import { autoScrollStep, edgeSpeed, findScrollParent, frameScale } from '../../model/interaction/dashboardAutoScroll'
+import { edgeScrollStep, edgeSpeed, findScrollParents, frameScale } from '../edgeScroll'
 
 function scroller(overflow: string, size: { client: number; scroll: number }, axis: 'x' | 'y' = 'y'): HTMLElement {
 	const element = document.createElement('div')
@@ -27,7 +27,7 @@ function rectOf(top: number, bottom: number): DOMRect {
 	return { left: 0, right: 400, top, bottom } as DOMRect
 }
 
-describe('dashboardAutoScroll', () => {
+describe('edgeScroll', () => {
 	afterEach(() => {
 		vi.restoreAllMocks()
 		document.body.innerHTML = ''
@@ -57,8 +57,8 @@ describe('dashboardAutoScroll', () => {
 		})
 	})
 
-	describe('findScrollParent', () => {
-		it('находит ближайшего предка с прокруткой по любой оси', () => {
+	describe('findScrollParents', () => {
+		it('находит всех предков с прокруткой по любой оси, от ближайшего к дальнему', () => {
 			const outer = scroller('auto', { client: 100, scroll: 500 })
 			const inner = scroller('hidden', { client: 100, scroll: 500 })
 			const horizontal = scroller('scroll', { client: 100, scroll: 500 }, 'x')
@@ -68,8 +68,8 @@ describe('dashboardAutoScroll', () => {
 			outer.append(inner)
 			document.body.append(outer)
 
-			expect(findScrollParent(leaf)).toBe(horizontal)
-			expect(findScrollParent(horizontal)).toBe(outer)
+			expect(findScrollParents(leaf)).toEqual([horizontal, outer])
+			expect(findScrollParents(horizontal)).toEqual([outer])
 		})
 
 		it('не считает прокручиваемым контейнер без переполнения', () => {
@@ -78,12 +78,12 @@ describe('dashboardAutoScroll', () => {
 			box.append(leaf)
 			document.body.append(box)
 
-			expect(findScrollParent(leaf)).toBeNull()
-			expect(findScrollParent(null)).toBeNull()
+			expect(findScrollParents(leaf)).toEqual([])
+			expect(findScrollParents(null)).toEqual([])
 		})
 	})
 
-	describe('autoScrollStep', () => {
+	describe('edgeScrollStep', () => {
 		beforeEach(() => {
 			vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600)
 			vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(800)
@@ -92,7 +92,7 @@ describe('dashboardAutoScroll', () => {
 		it('в середине экрана ничего не прокручивает', () => {
 			const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
 
-			expect(autoScrollStep(null, { x: 400, y: 300 })).toEqual({ dx: 0, dy: 0 })
+			expect(edgeScrollStep(null, { x: 400, y: 300 })).toEqual({ dx: 0, dy: 0 })
 			expect(scrollBy).not.toHaveBeenCalled()
 		})
 
@@ -103,10 +103,10 @@ describe('dashboardAutoScroll', () => {
 				y += options.top ?? 0
 			}) as typeof window.scrollBy)
 
-			expect(autoScrollStep(null, { x: 400, y: 600 })).toEqual({ dx: 0, dy: 24 })
+			expect(edgeScrollStep(null, { x: 400, y: 600 })).toEqual({ dx: 0, dy: 24 })
 			expect(scrollBy).toHaveBeenCalledWith({ left: 0, top: 24, behavior: 'instant' })
-			expect(autoScrollStep(null, { x: 400, y: 600 }, 0.5).dy).toBe(12)
-			expect(autoScrollStep(null, { x: 400, y: 0 }, 2).dy).toBe(-48)
+			expect(edgeScrollStep(null, { x: 400, y: 600 }, 0.5).dy).toBe(12)
+			expect(edgeScrollStep(null, { x: 400, y: 0 }, 2).dy).toBe(-48)
 		})
 
 		it('у края прокручиваемого предка двигает его, а предок короче окна', () => {
@@ -118,10 +118,29 @@ describe('dashboardAutoScroll', () => {
 			vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
 			const scrollTo = trackScroll(parent)
 
-			const delta = autoScrollStep(leaf, { x: 200, y: 295 })
+			const delta = edgeScrollStep(leaf, { x: 200, y: 295 })
 
 			expect(delta.dy).toBe(22)
 			expect(scrollTo).toHaveBeenCalledWith({ left: 0, top: 22, behavior: 'instant' })
+		})
+
+		it('двигает и ближайшего, и дальнего предка: доска — вбок, страница вокруг неё — вниз', () => {
+			const page = scroller('auto', { client: 600, scroll: 900 })
+			const board = scroller('auto', { client: 400, scroll: 900 }, 'x')
+			const leaf = document.createElement('div')
+			board.append(leaf)
+			page.append(board)
+			document.body.append(page)
+			vi.spyOn(board, 'getBoundingClientRect').mockReturnValue(rectOf(0, 2000))
+			vi.spyOn(page, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 800, top: 0, bottom: 600 } as DOMRect)
+			vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
+			const scrollBoard = trackScroll(board)
+			const scrollPage = trackScroll(page)
+
+			edgeScrollStep(leaf, { x: 398, y: 590 })
+
+			expect(scrollBoard).toHaveBeenCalledWith(expect.objectContaining({ left: 24 }))
+			expect(scrollPage).toHaveBeenCalledWith({ left: 0, top: 20, behavior: 'instant' })
 		})
 
 		it('предок не двигается, пока указатель далеко от его краёв', () => {
@@ -131,7 +150,7 @@ describe('dashboardAutoScroll', () => {
 			document.body.append(parent)
 			vi.spyOn(parent, 'getBoundingClientRect').mockReturnValue(rectOf(0, 400))
 
-			expect(autoScrollStep(leaf, { x: 200, y: 200 })).toEqual({ dx: 0, dy: 0 })
+			expect(edgeScrollStep(leaf, { x: 200, y: 200 })).toEqual({ dx: 0, dy: 0 })
 		})
 
 		it('ограничивает область предка окном', () => {
@@ -143,7 +162,7 @@ describe('dashboardAutoScroll', () => {
 			vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
 			trackScroll(parent)
 
-			expect(autoScrollStep(leaf, { x: 200, y: 590 }).dy).toBeGreaterThan(0)
+			expect(edgeScrollStep(leaf, { x: 200, y: 590 }).dy).toBeGreaterThan(0)
 		})
 	})
 })

@@ -1,55 +1,34 @@
-/** Composable: перетаскивание мышью — порог сдвига, «призрак» под курсором, посадка на место, Escape отменяет */
+/** Composable: перетаскивание указателем — порог сдвига, «призрак», прокрутка у края, посадка на место, Escape отменяет */
+import { useSortableTouch } from './sortableTouch'
+import { ghostStyle, settleGhost } from './sortableGhost'
+import { useEdgeScroll } from '@composables/interaction/useEdgeScroll'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
-import type { SortableDrag, SortableMove, SortablePress, SortableWindowHandlers, UseSortableOptions } from './types/useSortable.types'
+import type { SortableDrag, SortablePoint, SortablePress, SortableWindowHandlers, UseSortableOptions } from './types/useSortable.types'
 
 const DRAG_THRESHOLD = 5
 
-const SETTLE_DURATION = 180
+/** Палец дрожит сильнее мыши: сдвиг больше этого до конца удержания — прокрутка страницы */
+const TOUCH_THRESHOLD = 10
 
-/** Одно нажатие: до порога — ничего, после — «призрак» и предварительный перенос под курсором */
-function createPointerSession<TItem, TPlace>(options: UseSortableOptions<TItem, TPlace>, press: SortablePress<TItem>, origin: TPlace) {
-	const drag = shallowRef<SortableDrag<TItem> | null>(null)
-	const id = options.itemId(press.item)
-	const start = (): void => {
-		const rect = press.element.getBoundingClientRect()
-		drag.value = {
-			item: press.item,
-			x: press.x,
-			y: press.y,
-			offsetX: press.x - rect.left,
-			offsetY: press.y - rect.top,
-			width: rect.width,
-		}
-		options.onStart(id, 'pointer')
-	}
+const eventPoint = (event: PointerEvent): SortablePoint => ({ x: event.clientX, y: event.clientY })
+
+function createPress<TItem, TPlace>(event: PointerEvent, item: TItem, origin: TPlace): SortablePress<TItem, TPlace> {
 	return {
-		drag,
-		move(event: PointerEvent): void {
-			if (!drag.value && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD) return
-			if (!drag.value) start()
-			drag.value = { ...(drag.value as SortableDrag<TItem>), x: event.clientX, y: event.clientY }
-			const place = options.dropPlace({ x: event.clientX, y: event.clientY }, id)
-			if (place !== null && !options.isSamePlace(place, options.locate(id))) options.onPreview(id, place)
-		},
-		end: (): SortableMove<TPlace> => ({ id, origin }),
+		item,
+		origin,
+		...eventPoint(event),
+		element: event.currentTarget as HTMLElement,
+		pointerId: event.pointerId,
+		isTouch: event.pointerType === 'touch',
+		isMoved: false,
 	}
 }
 
-/** Плавная посадка «призрака» на новое место элемента; без анимации — сразу `done` */
-function settleGhost(
-	ghost: Ref<HTMLElement | null>,
-	target: { element: HTMLElement | null; className?: string; isReducedMotion: boolean },
-	done: () => void,
-): void {
-	const rect = target.element?.getBoundingClientRect()
-	if (!ghost.value?.animate || !rect || target.isReducedMotion) return done()
-	if (target.className) ghost.value.classList.add(target.className)
-	const animation = ghost.value.animate([{ transform: `translate(${rect.left}px, ${rect.top}px)` }], {
-		duration: SETTLE_DURATION,
-		easing: 'ease-out',
-		fill: 'forwards',
-	})
-	animation.onfinish = done
+/** Указатель ушёл от точки нажатия дальше порога — хотя бы раз за всё нажатие */
+function trackMove<TItem, TPlace>(press: SortablePress<TItem, TPlace>, point: SortablePoint): boolean {
+	const threshold = press.isTouch ? TOUCH_THRESHOLD : DRAG_THRESHOLD
+	press.isMoved ||= Math.hypot(point.x - press.x, point.y - press.y) >= threshold
+	return press.isMoved
 }
 
 function windowListeners(handlers: SortableWindowHandlers) {
@@ -83,52 +62,146 @@ function createClickGuard() {
 	}
 }
 
-/** Стиль «призрака»: ширина элемента и положение под курсором с учётом точки захвата */
-function ghostStyle<TItem>(drag: SortableDrag<TItem> | null): Record<string, string> {
-	if (!drag) return {}
-	return { width: `${drag.width}px`, transform: `translate(${drag.x - drag.offsetX}px, ${drag.y - drag.offsetY}px)` }
-}
-
-/** Куда садится «призрак»: элемент на новом месте, класс посадки и признак «уменьшить движение» */
-function settleTarget<TItem, TPlace>(options: UseSortableOptions<TItem, TPlace>, isReducedMotion: boolean, id: string) {
-	return { element: options.itemElement(id), className: options.settlingClass, isReducedMotion }
-}
-
-/** Перетаскивание мышью и пером; касание не перехватывается — им прокручивают */
-export function useSortablePointer<TItem, TPlace>(options: UseSortableOptions<TItem, TPlace>, isReducedMotion: Readonly<Ref<boolean>>) {
+/** Состояние перетаскивания: нажатие, «призрак» под указателем, предварительное место и прокрутка у края */
+function usePointerDrag<TItem, TPlace>(options: UseSortableOptions<TItem, TPlace>, isReducedMotion: Readonly<Ref<boolean>>) {
 	const drag = shallowRef<SortableDrag<TItem> | null>(null)
 	const ghostRef = ref<HTMLElement | null>(null)
-	let session: ReturnType<typeof createPointerSession<TItem, TPlace>> | null = null
-	const clickGuard = createClickGuard()
-	const listeners = windowListeners({ move: handleMove, up: handleUp, key: handleKey, cancel: handleCancel })
-	const stop = (): void => {
-		listeners.unlisten()
-		session = null
-		drag.value = null
+	let press: SortablePress<TItem, TPlace> | null = null
+	const edgeScroll = useEdgeScroll(() => follow(drag.value as SortableDrag<TItem>))
+	const pressedId = (): string => options.itemId((press as SortablePress<TItem, TPlace>).item)
+	function follow(point: SortablePoint): void {
+		const id = pressedId()
+		drag.value = { ...(drag.value as SortableDrag<TItem>), x: point.x, y: point.y }
+		if (options.hasEdgeScroll && !edgeScroll.isRunning) edgeScroll.start(() => options.itemElement(id), point)
+		edgeScroll.move(point)
+		const place = options.dropPlace(point, id)
+		if (place !== null && !options.isSamePlace(place, options.locate(id))) options.onPreview(id, place)
 	}
-	const settle = (id: string) => (): void => {
+	return {
+		drag,
+		ghostRef,
+		follow,
+		stopScroll: edgeScroll.stop,
+		getPress: () => press,
+		setPress(next: SortablePress<TItem, TPlace> | null): void {
+			edgeScroll.stop()
+			press = next
+			drag.value = null
+		},
+		lift(): void {
+			const { item, x, y, element } = press as SortablePress<TItem, TPlace>
+			const rect = element.getBoundingClientRect()
+			drag.value = { item, x, y, offsetX: x - rect.left, offsetY: y - rect.top, width: rect.width }
+			options.onStart(pressedId(), 'pointer')
+		},
+		settle(id: string, done: () => void): void {
+			nextTick(() => {
+				const target = {
+					element: options.itemElement(id),
+					className: options.settlingClass,
+					isReducedMotion: isReducedMotion.value,
+				}
+				settleGhost(ghostRef.value, target, done)
+			})
+		},
+	}
+}
+
+/** Конец нажатия: `stop` забывает его, `finish` сажает «призрак» на место, `cancelDrag` возвращает элемент */
+function createDragEnd<TItem, TPlace>(
+	options: UseSortableOptions<TItem, TPlace>,
+	state: ReturnType<typeof usePointerDrag<TItem, TPlace>>,
+	actions: { release: () => void; suppressClick: () => void },
+) {
+	const stop = (): void => {
+		actions.release()
+		state.setPress(null)
+	}
+	const finish = (id: string): (() => void) => {
+		state.stopScroll()
+		actions.suppressClick()
+		return () => {
+			actions.release()
+			state.settle(id, stop)
+		}
+	}
+	return {
+		stop,
+		finish,
+		cancelDrag(item: TItem): void {
+			const id = options.itemId(item)
+			options.onCancel(id, finish(id))
+		},
+	}
+}
+
+/** Обработчики окна на время нажатия: сдвиг, отпускание, Escape и отмена браузером */
+function usePointerHandlers<TItem, TPlace>(
+	options: UseSortableOptions<TItem, TPlace>,
+	state: ReturnType<typeof usePointerDrag<TItem, TPlace>>,
+	actions: { cancelHold: () => void; suppressClick: () => void },
+) {
+	const { drag } = state
+	const listeners = windowListeners({ move: handleMove, up: handleUp, key: handleKey, cancel: handleCancel })
+	const release = (): void => {
 		listeners.unlisten()
-		nextTick(() => settleGhost(ghostRef, settleTarget(options, isReducedMotion.value, id), stop))
+		actions.cancelHold()
+	}
+	const { stop, finish, cancelDrag } = createDragEnd(options, state, { release, suppressClick: actions.suppressClick })
+	const ownPress = (event: PointerEvent) => {
+		const press = state.getPress()
+		return press?.pointerId === event.pointerId ? press : null
 	}
 	function handleMove(event: PointerEvent): void {
-		session?.move(event)
-		drag.value = session?.drag.value ?? null
+		const press = ownPress(event)
+		if (!press || !trackMove(press, eventPoint(event))) return
+		if (!drag.value && press.isTouch) return stop()
+		if (!drag.value) state.lift()
+		state.follow(eventPoint(event))
 	}
-	function handleUp(): void {
-		clickGuard.suppress(Boolean(drag.value))
-		if (!drag.value || !session) return stop()
-		const end = session.end()
-		options.onDrop(end, settle(end.id))
-	}
-	function handleCancel(event?: Event): void {
+	function handleUp(event: PointerEvent): void {
+		const press = ownPress(event)
+		if (!press) return
 		if (!drag.value) return stop()
-		event?.preventDefault()
-		const id = options.itemId(drag.value.item)
-		options.onCancel(id, settle(id))
+		if (press.isMoved) {
+			const id = options.itemId(press.item)
+			return options.onDrop({ id, origin: press.origin }, finish(id))
+		}
+		cancelDrag(press.item)
+		options.onHold?.(press.item, eventPoint(event))
+	}
+	function handleCancel(event: PointerEvent): void {
+		const press = ownPress(event)
+		if (press && drag.value) cancelDrag(press.item)
+		else if (press) stop()
 	}
 	function handleKey(event: KeyboardEvent): void {
-		if (event.key === 'Escape' && drag.value) handleCancel(event)
+		if (event.key !== 'Escape' || !drag.value) return
+		event.preventDefault()
+		cancelDrag(drag.value.item)
 	}
+	return { stop, listen: listeners.listen }
+}
+
+/** Перетаскивание мышью, пером и — с `touchDelay` — пальцем после удержания */
+export function useSortablePointer<TItem, TPlace>(options: UseSortableOptions<TItem, TPlace>, isReducedMotion: Readonly<Ref<boolean>>) {
+	const state = usePointerDrag(options, isReducedMotion)
+	const { drag, ghostRef } = state
+	const clickGuard = createClickGuard()
+	const touch = useSortableTouch({ rootRef: options.rootRef, isEnabled: options.touchDelay !== undefined })
+	const { stop, listen } = usePointerHandlers(options, state, {
+		cancelHold: touch.cancelHold,
+		suppressClick: () => clickGuard.suppress(true),
+	})
+	const canPress = (event: PointerEvent): boolean => {
+		const isAllowed = event.pointerType !== 'touch' || options.touchDelay !== undefined
+		return isAllowed && event.button === 0 && !options.isDisabled()
+	}
+	const hold = (event: PointerEvent): void =>
+		touch.hold(event.currentTarget as HTMLElement, options.touchDelay as number, () => {
+			if (event.isTrusted) options.rootRef.value?.setPointerCapture?.(event.pointerId)
+			state.lift()
+		})
 	onBeforeUnmount(stop)
 	return {
 		drag,
@@ -136,12 +209,16 @@ export function useSortablePointer<TItem, TPlace>(options: UseSortableOptions<TI
 		consumeClick: clickGuard.consumeClick,
 		ghostStyle: computed(() => ghostStyle(drag.value)),
 		handlePointerDown(event: PointerEvent, item: TItem): void {
-			if (options.isDisabled() || event.button !== 0 || event.pointerType === 'touch' || drag.value) return
-			const origin = options.locate(options.itemId(item))
+			if (drag.value) return
+			clickGuard.suppress(false)
+			const isTouch = event.pointerType === 'touch'
+			// Второй палец до конца удержания — жест масштаба, а не перенос
+			if (isTouch && state.getPress()) return stop()
+			const origin = canPress(event) ? options.locate(options.itemId(item)) : null
 			if (origin === null) return
-			const press = { item, x: event.clientX, y: event.clientY, element: event.currentTarget as HTMLElement }
-			session = createPointerSession(options, press, origin)
-			listeners.listen()
+			state.setPress(createPress(event, item, origin))
+			listen()
+			if (isTouch) hold(event)
 		},
 	}
 }
